@@ -1,28 +1,34 @@
 # xiaobai-write-skill
 
-给写作小白的「一句话入口」skill：用大白话串起 **找题材 → 拆书 → 开书 → 写章 → 审稿 → 去 AI 味 → 存网盘**，全程用免费件。
+给写作小白的「一句话入口」：用大白话串起 **找题材 → 拆书 → 开书 → 写章 → 审稿 → 去 AI 味 → 存网盘**，全程用免费件。
 
-## 它串起的三件免费工具
+仓库里已经打包了 15 个 skill，clone 一次装齐：
+
+- `skills/xiaobai-write/` —— 总入口（本仓库自己写的）
+- `skills/story-*`、`skills/story/`、`skills/browser-cdp/` —— 14 个写作 skill，来自 [oh-story](https://github.com/zenstory-ai/oh-story) v0.14.0（MIT，许可证见 `LICENSE-oh-story`），本地加了「审核校正（先审后校，改完复检）」流程
+
+## 它串起的东西
 
 | 环节 | 用什么 |
 |---|---|
-| 找题材 / 看热点 | `last30days` + oh-story 的 `story-long-scan` / `story-short-scan` |
-| 拆书、排纲、写正文、审稿、去 AI 味 | [oh-story](https://github.com/zenstory-ai/oh-story) 的 14 个 skill（MIT，v0.14.0） |
-| 从网盘取资料、把稿子存回网盘 | `cloud-drive-bridge`（115 / 天翼 / 演示盘） |
+| 找题材 / 看热点 | `last30days`（另装）+ `story-long-scan` / `story-short-scan`（已含） |
+| 拆书、排纲、写正文、审稿、去 AI 味 | 已含的 14 个 oh-story skill |
+| 从网盘取资料、把稿子存回网盘 | `cloud-drive-bridge`（另装，115 / 天翼 / 演示盘） |
 
-这个仓库只放「总入口」本身，不含上面三件的源码。
+只有 `last30days` 和 `cloud-drive-bridge` 还要另外装，不装也能用主线功能。
 
 ## 安装
 
 ```bash
 git clone https://github.com/tel9980/xiaobai-write-skill.git ~/.agents/xiaobai-write-skill
-ln -s ~/.agents/xiaobai-write-skill/skills/xiaobai-write ~/.agents/skills/xiaobai-write
+bash ~/.agents/xiaobai-write-skill/install.sh
 ```
 
-另外两件（自己装）：
+`install.sh` 会把 `skills/` 下 15 个目录逐个软链到 `~/.agents/skills/`（已有同名链接会被替换）。
 
-- oh-story v0.14.0：下载 release 包，把 `skills/` 下 14 个目录放进 `~/.agents/skills/`（或按官方文档装）
-- cloud-drive-bridge：见 <https://github.com/tel9980/cloud-drive-bridge-skill>
+另两件（可选）：
+
+- cloud-drive-bridge：<https://github.com/tel9980/cloud-drive-bridge-skill>
 - last30days：按 `last30days-skill` 仓库安装
 
 ## 用它
@@ -36,6 +42,12 @@ ln -s ~/.agents/xiaobai-write-skill/skills/xiaobai-write ~/.agents/skills/xiaoba
 - 「把第一章存到天翼云盘」
 
 总入口会先问最多 3 件事（长短篇 / 平台 / 稿子放哪），之后自动在后台调对应的 skill，回复里不出现脚本名和技术名词。
+
+## 本地相对上游 oh-story 的改动
+
+- 短篇：`story-short-write` 的交付步骤加了「审核校正」（审事实与算术 → 校硬错 → 5 个脚本复检，硬错最多修 2 轮）
+- 长篇：`story-long-write` 单章写完、改稿之后都先过一轮审核校正
+- `story` 总入口和 `xiaobai-write` 入口各加一句「写完必审校」
 
 ## 注意
 
