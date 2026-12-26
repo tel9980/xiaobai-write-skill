@@ -45,12 +45,15 @@ bash ~/.agents/xiaobai-write-skill/install.sh
 
 ## 本地相对上游 oh-story 的改动
 
-- 短篇：`story-short-write` 的交付步骤加了「审核校正」（审事实与算术 → 校硬错 → 5 个脚本复检，硬错最多修 2 轮）
+- 短篇：`story-short-write` 的交付步骤加了「审核校正」（审事实与算术 → 校硬错 → 6 个脚本复检，硬错最多修 2 轮）
 - 长篇：`story-long-write` 单章写完、改稿之后都先过一轮审核校正
 - `story` 总入口和 `xiaobai-write` 入口各加一句「写完必审校」
+- 新增 `check-facts.js`（`story-short-write` / `story-long-write` / `story-review` 各一份，逐字一致）：确定性核对日历、星期、除夕（2025–2029 没有大年三十）、年龄、算式、跨度天数；`--check` 有硬错退出 1
+- 新增 DSH 子代理派发说明：`story-review/references/dsh-subagents.md`（三个 reviewer 怎么用 `subagent` 并发派）与 `story-short-write/references/agent-calls.md` 的「DSH 宿主派发」节
+- `UPSTREAM-DIFF.md`：本地改动 vs 上游 v0.14.0 的逐文件清单与升级步骤；`scripts/check-shared-scripts.js` 校验多份共享脚本副本是否一致，`scripts/compare-upstream.js` 比对上游
 
 ## 注意
 
-- DSH 里没有 oh-story 的 hooks 和 7 个分工助手，写成流程靠 skill 软约束 + 主会话串行执行；「先大纲后正文」由总入口自己守。
+- DSH 里没有 oh-story 的 hooks 和 7 个分工助手，写成流程靠 skill 软约束 + 主会话串行执行；「先大纲后正文」由总入口自己守。审稿三个视角可用 DSH 的 `subagent` 并发派（见 `story-review/references/dsh-subagents.md`），派不动就降级单会话审。
 - 缺付费 Key 的能力（生图、生视频、付费搜索源）不主动调用；缺就跳过，不影响主线。
 - 全流程只用免费源，写正文用 DSH 自己的对话模型，不产生额外费用。

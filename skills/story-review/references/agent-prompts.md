@@ -54,6 +54,7 @@ last_committed_chapter：{长篇填 check 输出；短篇写「无追踪」}
 state_revision：{长篇填 check 输出或「check 失败，追踪文件不可信：{报错首行}」；短篇写「无追踪」}
 继承的开放项（仅长篇分批审查必填，单章/短篇写「无」）：{追踪/伏笔.md 本批应回收伏笔 + 上批未解 findings}
 核查重点：角色属性/称谓/位置/道具流转/数值与能力边界；世界规则边界悖论、设定层级、时间线/知情差、跨章/跨节因果链与行业常识；长篇另核伏笔状态与继承开放项。
+先跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {审查范围}` 取确定性硬错（日历/星期/除夕/年龄/算式/跨度天数），硬错直接进 FINDINGS（category: factual），再做人读推理。
 输出格式：VERDICT + FINDINGS（category 限 consistency / factual / causal / rule_boundary）+ INHERITED_ITEMS + FACTUAL_RECONCILIATION + REASONING_CHAINS。
 ```
 

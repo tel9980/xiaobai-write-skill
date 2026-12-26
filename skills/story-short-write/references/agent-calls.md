@@ -21,3 +21,13 @@
 - **修什么**：只修检测命中的 `review_required` 与 5 类真 AI 味（公文/长段说教腔、鸡汤与电影旁白抒情尾、没用的材质穿搭环境摆设与油腻词、纯动作碎句与复述、工程词）。
 - **保什么**：严禁把单句短段焊成长段、严禁删掉第一人称直白情绪/吐槽/剧透/围观震惊/反派嘴贱台词与自然标点；不得擅改主线事件与结局清算。
 - **交回标准**：复读修改段及前后节衔接，写清改了什么、为什么保留，字数不达标如实交回。
+
+## DSH 宿主派发
+
+DSH 没有 `.claude/agents` 角色文件，角色靠 prompt 内联声明，派发工具是 `subagent`（子代理不继承当前上下文，prompt 必须自包含）：
+
+- 派写正文：`subagent({ description: "短篇写正文", name: "narrative-writer", prompt: "你是 narrative-writer……" + 上面第 1 节的全部字段 })`
+- 派精修去味：同上，prompt 里写明 `任务描述：审查+去AI味` 与第 2 节的篇幅模式/修什么/保什么/交回标准。
+- 核事实可派 `consistency-checker`，并在 prompt 里让它先跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {短篇目录}/正文.md`。
+- 子代理返回后由调用方按 `SKILL.md` 格式重排写入 `正文.md`，完整检测扫描仍在调用方收尾；子代理不得再 spawn。
+- 需要它看到本会话刚聊定的取舍时用 `subagent_fork`；`subagent` 与 `subagent_fork` 并发上限 8，一次派一到两个即可。
