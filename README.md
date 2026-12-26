@@ -48,9 +48,14 @@ bash ~/.agents/xiaobai-write-skill/install.sh
 - 短篇：`story-short-write` 的交付步骤加了「审核校正」（审事实与算术 → 校硬错 → 6 个脚本复检，硬错最多修 2 轮）
 - 长篇：`story-long-write` 单章写完、改稿之后都先过一轮审核校正
 - `story` 总入口和 `xiaobai-write` 入口各加一句「写完必审校」
-- 新增 `check-facts.js`（`story-short-write` / `story-long-write` / `story-review` 各一份，逐字一致）：确定性核对日历、星期、除夕（2025–2029 没有大年三十）、年龄、算式、跨度天数；`--check` 有硬错退出 1
+- 新增 `check-facts.js`（三个 skill 各一份，逐字一致）：确定性核对日历、星期、除夕与腊月三十（1950–2100 表）、立春/清明/冬至、年龄、算式、跨度天数、单位换算；`--check` 有硬错退出 1
+- 新增 `check-typos.js`（三个 skill 各一份）：词级错别字 100 条 + 上下文规则 + 易混字提示，`--fix` 只改硬错，作者刻意写法记 `.typo-whitelist`
+- 新增 `check-compliance.js`（三个 skill 各一份）：投稿前合规自检——站外引流硬错（微信号/QQ/公众号/二维码/外链/手机号），极限词、真实品牌、平台名只提示，涉政涉黄等人工必查
+- `story-publish` 加了知乎盐言 / 七猫 / 点众三份**未核验骨架**（只有字段、没有候选值，分类标签一律留空标「待平台核实」）
 - 新增 DSH 子代理派发说明：`story-review/references/dsh-subagents.md`（三个 reviewer 怎么用 `subagent` 并发派）与 `story-short-write/references/agent-calls.md` 的「DSH 宿主派发」节
-- `UPSTREAM-DIFF.md`：本地改动 vs 上游 v0.14.0 的逐文件清单与升级步骤；`scripts/check-shared-scripts.js` 校验多份共享脚本副本是否一致，`scripts/compare-upstream.js` 比对上游
+- `UPSTREAM-DIFF.md`：本地改动 vs 上游 v0.14.0 的逐文件清单与升级步骤；`patches/local-changes.patch` 是重放补丁
+- 仓库脚本：`scripts/check-shared-scripts.js`（共享脚本副本一致性）、`scripts/compare-upstream.js`（比对上游）、`scripts/selftest.js`（检查器冒烟测试）、`scripts/repo-report.js`（体积与重复报告）
+- `.github/workflows/ci.yml`：push/PR 跑语法检查 + 共享脚本一致性 + 冒烟测试
 
 ## 注意
 

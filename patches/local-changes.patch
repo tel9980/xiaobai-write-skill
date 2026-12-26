@@ -1,0 +1,2733 @@
+--- a/skills/story/SKILL.md
++++ b/skills/story/SKILL.md
+@@ -34,7 +34,7 @@
+ | 查故事资料 | 查角色、查伏笔、查进度、查设定、什么状态、写到哪了 | 见下方「查询」 |
+ | 查资料 | 查资料、帮我查资料、调研、搜索一下、搜一下 | 见下方「查询」 |
+ 
+-能明确匹配就直接调用对应 skill；匹配不上时只问缺的那一项。用户说"我想写小说"但没说长篇还是短篇，先问篇幅再路由。**审稿与去味黄金顺序**：先 `/story-review`（只诊不改，定剧情、人设与逻辑）再 `/story-deslop`（默认改稿，磨文笔、清 AI 腔与整标点）；剧情要大改时不先去味。
++能明确匹配就直接调用对应 skill；匹配不上时只问缺的那一项。用户说"我想写小说"但没说长篇还是短篇，先问篇幅再路由。**审稿与去味黄金顺序**：先 `/story-review`（只诊不改，定剧情、人设与逻辑）再 `/story-deslop`（默认改稿，磨文笔、清 AI 腔与整标点）；剧情要大改时不先去味。**写作 skill 写完已内置一轮审核校正**（事实算术、前后连续性、卖点钩子、文面），不必再单独调这两项；要深审或多视角复核再调 `/story-review`。
+ 
+ ### 裸调用与新手
+ 
+--- a/skills/story-long-write/SKILL.md
++++ b/skills/story-long-write/SKILL.md
+@@ -77,4 +77,5 @@
+ 
+ **流水线：** 长篇 ｜ **位置：** 写作（第 3/3 步）
+ 
++- 每章落稿先做一轮**审核校正**（`flow-drafting.md` 第 4 步：事实算术、跨章连续性、卖点钩子、文面），改完复检再提交。
+ - 写完去 AI 味：`/story-deslop` ｜ 多视角审查：`/story-review` ｜ 拆参考书：`/story-long-analyze` ｜ 扫榜选题：`/story-long-scan` ｜ 写短篇：`/story-short-write`
+--- a/skills/story-long-write/references/flow-revision.md
++++ b/skills/story-long-write/references/flow-revision.md
+@@ -46,7 +46,7 @@
+ 
+ 1. **备份与计字**：复制原稿到 `.story/work/修订原稿/{YYYYMMDD}_{原文件名}`（不放 `正文/`）；改章名先移走旧文件防撞车；跑 `node {skill 根}/scripts/storyctl.js wordcount measure --file {正文文件}` 记原字数。
+ 2. **改写**：有 `narrative-writer` 按 `agent-calls.md`「大修改写」派发；否则按 `flow-drafting.md` 与流派包自改。局部改不动范围外，不加纲外剧情。
+-3. **改后检测**：跑 `node {skill 根}/scripts/storyctl.js chapter check --project {书目录} --chapter {X} --fix-punctuation --plain`，复核碎句、空景与过场；删旁白点评留口语转折。硬伤清零，`review_required` 改净或 `--ack <rule-id>:<理由>`；欠字不补、超字净删一次，仍超请作者定；篇幅大变明说。
++3. **改后审核校正**：跑 `node {skill 根}/scripts/storyctl.js chapter check --project {书目录} --chapter {X} --fix-punctuation --plain`，复核碎句、空景与过场；删旁白点评留口语转折。按 `flow-drafting.md` 第 4 步先审后校：事实与算术（日历、金额×次数、年龄、时长）——改了数字回头复核全文出现处，别改一处崩两处；跨章连续性、卖点钩子、文面 AI 腔各查一遍。硬伤清零，`review_required` 改净或 `--ack <rule-id>:<理由>`，改完重跑复检；欠字不补、超字净删一次，仍超请作者定；篇幅大变明说。
+ 4. **五项硬伤自检**：① 地域/时代/风俗常识不穿帮；② 空间动线、物理常识与物件时间线一致；③ 外行专业拿不准改写日常博弈，不硬编术语；④ 人物在场、视角与口供一致；⑤ 去书面腔，留口语与当下反应。
+ 
+ ### Step 4：追踪级联更新与提交
+--- a/skills/story-long-write/references/flow-drafting.md
++++ b/skills/story-long-write/references/flow-drafting.md
+@@ -23,8 +23,10 @@
+ 1. **取纲与上下文**：读 `大纲/细纲_第{N}章.md` + 跑 `outline_view.js --chapter {N} {卷纲路径}`（同段复用，不整读卷纲）+ `tracking_commit.js check` + 读 `追踪/上下文.md` 全 7 栏与细纲点名设定。
+ 2. **组装提示词与上文资料**：跑 `build_writer_prompt.js --project {书目录} --chapter {N} --out`（存纯 prompt、报告走 stdout；exit 2 修完重跑；自写查对标跑 `recall_long_benchmark.js --project {书目录} --stage draft --chapter {N}`）。正文只吃语感与连续性（好句与复盘留 `--stage revise`），带近况、伏笔、例段与避坑；**动笔前必读 1–2 段原文例段**校准语感。
+ 3. **写正文**：整章一次写完，批准内容写完即停。已部署 `narrative-writer` 时按子代理派发手册派发；主会话自写时同步列新增物申报表（无写 `0`）。
+-4. **写后检测**：跑 `storyctl.js chapter check --project {书目录} --chapter {N} --fix-punctuation --plain`（内置 `check-ai-patterns.js` 与 `check-degeneration.js`）。
+-   - 硬阻断项（退化/复读/截断/工程词）与 S1/S2 冲突必须清零；`review_required` 逐条看原文，真属 AI 腔则改，确属网文卖点/剧情需要保留则提交时附 `--ack <rule-id>:<理由>`。作者明确要求本章跳过检查时，可在标题行下加 `<!-- 去味:跳过 -->`。
++4. **审核校正（先审后校，改完复检）**：跑 `storyctl.js chapter check --project {书目录} --chapter {N} --fix-punctuation --plain`（内置 `check-ai-patterns.js` 与 `check-degeneration.js`）；再跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {本章文件}` 核日历、星期、除夕、年龄、算式与跨度天数（硬错 exit 1；脚本判不了的账目与口供仍靠人读），再跑 `node {skill 根}/scripts/check-typos.js --check {本章文件}`（错别字，`--fix` 只改硬错）与 `node {skill 根}/scripts/check-compliance.js --check {本章文件}`（站外引流/极限词/真实品牌；涉政涉黄等人工查）。
++   - **审**（只诊断，不动笔）：① 事实与算术——日历（当年有没有大年三十、除夕是哪天、星期与节气）、金额×次数、年龄、时长与里程，同一个数字在多处出现必须一致；② 跨章连续性——时间线天数、道具账目、人物在场与口供、视角限制；③ 卖点与毒点——章末钩子、爽点兑现；④ 文面——AI 腔、标点与排版、工程词泄漏、复读与截断。
++   - **校**（按严重度改）：硬阻断项（退化/复读/截断/工程词）与 S1/S2 冲突必须清零；`review_required` 逐条看原文，真属 AI 腔则改，确属网文卖点/剧情需要保留则提交时附 `--ack <rule-id>:<理由>`；语义类对比句改直白，机械类微动作复读酌情合并；改了数字或日历，回头复核全文出现处，别改一处崩两处。作者明确要求本章跳过检查时，可在标题行下加 `<!-- 去味:跳过 -->`。
++   - **复检**：改完重跑上面那条检测，硬错清零才进下一步。
+    - **字数带外**：欠字不硬凑，按下方字数选项请作者定；超字净删一次（只删废话不加剧情），仍超请作者选（不到目标一半需作者坚持才加 `--force`）。
+ 5. **一致性与提交**：申报表非 `0` 时按子代理派发手册调 `consistency-checker`（或主会话自核），按 SKILL.md「新增物三级」分流登记/修复/先问作者（「本章没写成的」中细纲没给的追加进 `.story/排纲笔记/`「写纲时补的」，先问作者的暂停提交问作者）。确认无阻塞后跑 `tracking_commit.js draft --project {书目录} --chapter {N}` 填 `delta` 与变化角色快照，再跑 `storyctl.js chapter commit --project {书目录} --chapter {N} --input {工作目录}/tracking.json`（报错读主会话追踪协议），返回 `tracking_committed: true` 即完成。
+ 
+--- a/skills/story-review/SKILL.md
++++ b/skills/story-review/SKILL.md
+@@ -29,6 +29,7 @@
+ | Codex | `.codex/agents/{agent}.toml`，可解析 TOML 且含 `name`、`description`、`developer_instructions` | `agent_type` |
+ | Antigravity | `.agents/agents/agent-name/agent.md`，frontmatter 含匹配 `name`、`mainAgent: false`、`subagent: true`、非空 `tools` | `invoke_subagent`（`TypeName`） |
+ | ZCode | 已启用插件注册的同名角色（不要求 `.zcode/agents/`）；定义不可直读时以运行时注册为准 | `Agent`（按当前 schema） |
++| DSH | 无角色文件；按 [references/dsh-subagents.md](references/dsh-subagents.md) 把角色 prompt 内联进子代理任务 | `subagent`（`name` 填角色名；需要继承当前上下文时用 `subagent_fork`） |
+ 
+ 3. **降级规则**：任一必需角色缺失/损坏、当前宿主派发工具不可用，或运行时任一 spawn 失败，立刻停止继续派发并改用 `solo` 重审（不拿部分结果当 full/lean 结论）。实际方式与降级原因只在报告开头「这次怎么审的」用白话说清，不加技术备注行。
+ 
+--- a/skills/story-review/references/agent-prompts.md
++++ b/skills/story-review/references/agent-prompts.md
+@@ -54,6 +54,7 @@
+ state_revision：{长篇填 check 输出或「check 失败，追踪文件不可信：{报错首行}」；短篇写「无追踪」}
+ 继承的开放项（仅长篇分批审查必填，单章/短篇写「无」）：{追踪/伏笔.md 本批应回收伏笔 + 上批未解 findings}
+ 核查重点：角色属性/称谓/位置/道具流转/数值与能力边界；世界规则边界悖论、设定层级、时间线/知情差、跨章/跨节因果链与行业常识；长篇另核伏笔状态与继承开放项。
++先跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {审查范围}` 取确定性硬错（日历/星期/除夕/年龄/算式/跨度天数），再跑 `node {skill 根}/scripts/check-typos.js --check {审查范围}`（错别字）；硬错直接进 FINDINGS（category: factual），再做人读推理。
+ 输出格式：VERDICT + FINDINGS（category 限 consistency / factual / causal / rule_boundary）+ INHERITED_ITEMS + FACTUAL_RECONCILIATION + REASONING_CHAINS。
+ ```
+ 
+--- a/skills/story-short-write/SKILL.md
++++ b/skills/story-short-write/SKILL.md
+@@ -14,10 +14,10 @@
+ 
+ **按阶段与条件读取**（未到阶段或未命中条件不预加载）：
+ - **Phase 1–2（选题、选包、写 `设定.md` 与 `小节大纲.md`）** → [references/short-plan.md](references/short-plan.md)
+-- **Phase 4（写后自检、短篇去味、脚本验收与交付）** → [references/short-delivery.md](references/short-delivery.md)
++- **Phase 4（写后自检、审核校正、短篇去味与交付）** → [references/short-delivery.md](references/short-delivery.md)
+ - 有 `对标/`/`拆文库/`/参考书 → [references/benchmark-recall.md](references/benchmark-recall.md)；管习惯 → [references/author-memory.md](references/author-memory.md)（完即停）；派助手 → [references/agent-calls.md](references/agent-calls.md)。
+ 
+-> 宿主派发：Claude `.claude/agents`（`subagent_type`）、OpenCode `.opencode/agents`（`subagent`）、Codex `.codex/agents` TOML（`agent_type`）、Antigravity `.agents/agents`（`invoke_subagent`）、ZCode 插件注册角色（`Agent`）；OpenClaw/Reasonix 或缺角色直接自写只说「这次我自己写」。`.story-deployed` 的 `agents_version` ≠ `agents_version: 51` 时照常派发，仅提示升 `/story-setup`（>51 先更仓）。有作者记忆写前跑 `node {skill 根}/scripts/author_memory_commit.js query --workspace {工作区} --book-root {项目目录} --kind prose_style --kind story_design [--genre {题材}] [--workflow 短篇]`（去味仅 `prose_style`），`lines` 作倾向，没装下的交稿原话告知。
++> 宿主派发：Claude `.claude/agents`（`subagent_type`）、OpenCode `.opencode/agents`（`subagent`）、Codex `.codex/agents` TOML（`agent_type`）、Antigravity `.agents/agents`（`invoke_subagent`）、ZCode 插件注册角色（`Agent`）、DSH（`subagent` 工具，prompt 内联角色，见 [references/agent-calls.md](references/agent-calls.md) 的「DSH 宿主派发」）；OpenClaw/Reasonix 或缺角色直接自写只说「这次我自己写」。`.story-deployed` 的 `agents_version` ≠ `agents_version: 51` 时照常派发，仅提示升 `/story-setup`（>51 先更仓）。有作者记忆写前跑 `node {skill 根}/scripts/author_memory_commit.js query --workspace {工作区} --book-root {项目目录} --kind prose_style --kind story_design [--genre {题材}] [--workflow 短篇]`（去味仅 `prose_style`），`lines` 作倾向，没装下的交稿原话告知。
+ 
+ 优先级：本次要求 ＞ `设定.md`「文风约定」「作者已定」 ＞ 作者记忆 ＞ 对标原文切片 ＞ 题材包 ＞ 本文件默认。
+ 
+@@ -58,7 +58,7 @@
+   3. **2–3 节/批写 `正文.md`**（续写重读导语与尾 400 字；**前 2 节、付费点及每批后跑 `check-delivery-contract.js --counts --json` 与 `recall_short_benchmark.js --stage state-check`**，盯 `avg_chars ≤26`、付费累计 ≤`目标×0.44` 及人名/金额/时间自洽）：导语直续第 1 节（禁复述）→ 第 2 节至付费点阶梯加压 → 付费后马上兑现 → 末段清算或首尾呼应。
+   4. **红线**：叙述/对话/心理禁 `第X章`/`上一章`/`本章`/`前文`/`后文`/`伏笔`/`细纲`/`读者`（仅标题与节标记可用）；欠字扩现场对话，超字压重复解释。
+   5. **字数统计**：整篇、逐节与导语字数以 `check-delivery-contract.js --counts [--json] {短篇目录}` 为准。
+-- **Phase 4（快检、短篇去味与交付）**：正文落完后读 [references/short-delivery.md](references/short-delivery.md) 完成写后自检、去味与脚本验收。
++- **Phase 4（快检、审核校正、短篇去味与交付）**：正文落完后读 [references/short-delivery.md](references/short-delivery.md)，先审后校：审事实算术（日历、金额×次数、年龄、时长）、跨节连续性、卖点毒点与文面，再按严重度改，改完复跑脚本；硬错最多修 2 轮，仍不过停告作者。
+ 
+ ## 流程衔接
+ 
+--- a/skills/story-short-write/references/agent-calls.md
++++ b/skills/story-short-write/references/agent-calls.md
+@@ -21,3 +21,13 @@
+ - **修什么**：只修检测命中的 `review_required` 与 5 类真 AI 味（公文/长段说教腔、鸡汤与电影旁白抒情尾、没用的材质穿搭环境摆设与油腻词、纯动作碎句与复述、工程词）。
+ - **保什么**：严禁把单句短段焊成长段、严禁删掉第一人称直白情绪/吐槽/剧透/围观震惊/反派嘴贱台词与自然标点；不得擅改主线事件与结局清算。
+ - **交回标准**：复读修改段及前后节衔接，写清改了什么、为什么保留，字数不达标如实交回。
++
++## DSH 宿主派发
++
++DSH 没有 `.claude/agents` 角色文件，角色靠 prompt 内联声明，派发工具是 `subagent`（子代理不继承当前上下文，prompt 必须自包含）：
++
++- 派写正文：`subagent({ description: "短篇写正文", name: "narrative-writer", prompt: "你是 narrative-writer……" + 上面第 1 节的全部字段 })`
++- 派精修去味：同上，prompt 里写明 `任务描述：审查+去AI味` 与第 2 节的篇幅模式/修什么/保什么/交回标准。
++- 核事实可派 `consistency-checker`，并在 prompt 里让它先跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {短篇目录}/正文.md`。
++- 子代理返回后由调用方按 `SKILL.md` 格式重排写入 `正文.md`，完整检测扫描仍在调用方收尾；子代理不得再 spawn。
++- 需要它看到本会话刚聊定的取舍时用 `subagent_fork`；`subagent` 与 `subagent_fork` 并发上限 8，一次派一到两个即可。
+--- a/skills/story-short-write/references/short-delivery.md
++++ b/skills/story-short-write/references/short-delivery.md
+@@ -1,4 +1,4 @@
+-# 短篇 Phase 4：快检、短篇去味与交付
++# 短篇 Phase 4：快检、审核校正、短篇去味与交付
+ 
+ > 仅在短篇正文写完进入终检、去味与交付时读取；Phase 1–3 不预加载本文件。
+ 
+@@ -7,11 +7,17 @@
+    - ② 人物在场、视角与口供一致（禁中途硬切反派视角、不在场不凭空知情）；
+    - ③ 地域、时代与行业常识不穿帮（不熟专业写日常博弈，禁硬编）。
+ 2. **短篇去味**：只砍①公文/长段说教腔②鸡汤与电影旁白抒情尾③没用的材质穿搭环境摆设与油腻氛围词④纯动作碎句与复述⑤工程词。**放行**直写情绪反应（`脸色一变/心口一沉`）、剧透、围观、吐槽与自然 `！`/`？`。`.deslop-whitelist`（一行一句，上行 `# 来源：…`）**只记作者明确写法，禁自行放行**。
+-3. **短篇模式验收**（脚本位于 `{skill 根}/scripts/`）：依次跑：
+-   - `node …/normalize-punctuation.js --mode=short {短篇目录}/正文.md`（盐言混用加 `--quote-mode=yan`，其余加 `--quote-mode=curly`）
+-   - `node …/check-ai-patterns.js --mode=short --check --fail-on=review_required {短篇目录}/正文.md`
+-   - `node …/check-degeneration.js --check --fail-on=blocking {短篇目录}/正文.md`
+-   - `node …/check-outline-copy.js --outline {短篇目录}/小节大纲.md {短篇目录}/正文.md`（须原样呼应的句子记大纲末 `原样出现的原话：` 下，逐行缩进）
+-   - `node …/check-delivery-contract.js --json --min-chars {MIN} --max-chars {MAX} --sections {N} {短篇目录}`
+-   硬错（exit 1）最多修 2 轮，仍不过停告作者；exit 2 或未跑成不得声称通过；正文禁留 `<!-- 自检 -->`。
++3. **审核校正（先审后校，改完复检）**：
++   - **审**（只诊断，不动笔）：① 事实与算术——日历（当年有没有大年三十、除夕是哪天、星期与节气）、金额×次数、年龄、时长与里程，同一个数字在多处出现必须一致；**先跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {短篇目录}/正文.md` 取确定性硬错，再人读**；② 跨节连续性——时间线天数、道具账目、人物在场与口供、视角限制；③ 卖点与毒点——首屏 150 字、付费点位置、钩子有没有兑现；④ 文面——AI 腔（对比句、微动作复读、套词）、错别字（先跑 `check-typos.js`）、标点与排版、工程词泄漏、复读与截断。
++   - **校**（按严重度改）：硬错必须改；语义类 AI 腔（「不是A，是B」这类对比句）改直白；机械类（微动作复读）酌情合并；改了数字或日历，回头复核全文出现处，别改一处崩两处。
++   - **复检**（脚本位于 `{skill 根}/scripts/`）：依次跑：
++      - `node …/check-facts.js --year {书内年份} --check {短篇目录}/正文.md`（日历/星期/除夕/年龄/算式/跨度天数的确定性核对，硬错 exit 1；脚本不判的金额×次数跨句推算、人物口供、道具账目仍靠人读）
++      - `node …/check-typos.js --check {短篇目录}/正文.md`（词级错别字与易混字，硬错 exit 1；`--fix` 只自动改硬错，易混字只提示；作者刻意写法记 `.typo-whitelist`）
++      - `node …/check-compliance.js --check {短篇目录}/正文.md`（站外引流硬错：微信号/QQ/公众号/二维码/外链/手机号；极限词、真实品牌、平台名只提示；涉政涉黄涉暴等人工必查）
++      - `node …/normalize-punctuation.js --mode=short {短篇目录}/正文.md`（盐言混用加 `--quote-mode=yan`，其余加 `--quote-mode=curly`）
++      - `node …/check-ai-patterns.js --mode=short --check --fail-on=review_required {短篇目录}/正文.md`
++      - `node …/check-degeneration.js --check --fail-on=blocking {短篇目录}/正文.md`
++      - `node …/check-outline-copy.js --outline {短篇目录}/小节大纲.md {短篇目录}/正文.md`（须原样呼应的句子记大纲末 `原样出现的原话：` 下，逐行缩进）
++      - `node …/check-delivery-contract.js --json --min-chars {MIN} --max-chars {MAX} --sections {N} {短篇目录}`
++     硬错（exit 1）最多修 2 轮，仍不过停告作者；exit 2 或未跑成不得声称通过；正文禁留 `<!-- 自检 -->`。
+ 4. **白话交付**：只报字数、节数、亮点与下步，禁提脚本名与编号。
+--- a/skills/story-publish/SKILL.md
++++ b/skills/story-publish/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: story-publish
+-description: "小说发布准备：调用即生成并保存发布资料，缺失字段留空；按平台整理书名、笔名、分类、标签及所需简介。触发方式：/story-publish、/发布资料、「填写平台建书资料」「建书表单」「起书名/写简介/选标签用于发布」；正文累计约 2 万字、准备上架时也适用。当前适配番茄长篇与短故事（短故事无需简介），不代替后台填表或实际发布。"
++description: "小说发布准备：调用即生成并保存发布资料，缺失字段留空；按平台整理书名、笔名、分类、标签及所需简介。触发方式：/story-publish、/发布资料、「填写平台建书资料」「建书表单」「起书名/写简介/选标签用于发布」；正文累计约 2 万字、准备上架时也适用。已核验番茄长篇与短故事（短故事无需简介）；知乎盐言、七猫、点众为未核验骨架（只有字段、无候选值）。不代替后台填表或实际发布。"
+ metadata: {"openclaw":{"source":"https://github.com/zenstory-ai/oh-story"}}
+ ---
+ 
+@@ -26,9 +26,11 @@
+ 
+ ## 平台
+ 
+-当前支持番茄小说，读 `references/fanqie.md`，候选文件按它的指引按需读。
++**已核验**：番茄小说（长篇 `references/fanqie.md`、短故事 `references/fanqie-short.md`），候选文件按它的指引按需读。
+ 
+-其他平台（如知乎盐言、七猫、黑岩）：说明“当前未适配”，先存平台无关草案留空未知字段（勿用未适配平台名跑格式脚本；跨发番茄短故事可另存 `发布资料-番茄小说.md` 并注明首发平台），请作者提供带日期表单截图，不套番茄规则。新增平台照 `fanqie.md` 结构写参考并标核验日期与范围。
++**未核验骨架**：知乎盐言 `references/yanyan.md`、七猫 `references/qimao.md`、点众 `references/dianzhong.md`。这三个文件只有字段骨架、没有任何候选值：分类/标签/字数上限一律留空并写进「待平台核实」，**不得编候选值、不得从番茄挪用**；作者给出带日期的建书表单截图后，照 `fanqie.md` 结构补齐并把 `verified_on`/`status` 改成已核验。
++
++**其他平台（如黑岩、掌阅）**：说明“当前未适配”，先存平台无关草案留空未知字段（勿用未适配平台名跑格式脚本；跨发番茄短故事可另存 `发布资料-番茄小说.md` 并注明首发平台），请作者提供带日期表单截图，不套番茄规则。新增平台照 `fanqie.md` 结构写参考并标核验日期与范围。
+ 
+ ## 工作流程
+ 
+--- /dev/null
++++ b/skills/story-short-write/scripts/check-facts.js
+@@ -0,0 +1,352 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-facts.js [--check] [--json] [--year=YYYY] [--fail-on=hard|advisory] <file|dir...>
++
++确定性事实检查（只报告，不改稿）——给「审核校正」的「审」提供可复算的硬依据，不靠模型自己心算：
++  - 日期与星期：X月X日 + 星期/周/礼拜 是否对得上（含不存在的日期，如 2月30日）
++  - 农历：1950–2100 年除夕的公历日期、该年腊月有没有三十（大年三十）是否写错
++  - 节气：立春/清明/冬至的公历日期是否写错
++  - 单位：X斤=Y公斤、X里=Y公里、X两=Y克 的换算是否写错
++  - 算式：显式写出的 A×B=C / A加B等于C 是否算错
++  - 年龄：出生年与岁数是否对得上（虚岁/周岁差 1 岁只提示）
++  - 跨度：X月X日到Y月Y日共N天 是否对得上（含首尾或不算首尾都算过）
++
++不做（模型自己核）：金额×次数的跨句推算、人物口供、道具账目、时间线因果——这些没有固定写法，脚本抓不准。
++年份取值优先级：--year 显式指定 > 同一段落里出现的 20XX年 > 无法确定（只提示不判错）。
++
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++// 农历腊月表（1950–2100）：除夕的公历日期，以及该年腊月有没有三十。
++// 数据由天文历算逐日推算（lunar-javascript），格式 "年份:月日:腊月三十(1/0)"。
++const CHUXI_TABLE = '1950:0216:1,1951:0205:0,1952:0126:1,1953:0213:1,1954:0202:0,1955:0123:1,1956:0211:1,1957:0130:1,1958:0217:0,1959:0207:1,1960:0127:0,1961:0214:0,1962:0204:1,1963:0124:0,1964:0212:0,1965:0201:1,1966:0120:0,1967:0208:0,1968:0129:1,1969:0216:1,1970:0205:0,1971:0126:1,1972:0214:1,1973:0202:1,1974:0122:1,1975:0210:1,1976:0130:1,1977:0217:1,1978:0206:0,1979:0127:0,1980:0215:0,1981:0204:1,1982:0124:1,1983:0212:1,1984:0201:1,1985:0219:1,1986:0208:1,1987:0128:0,1988:0216:0,1989:0205:0,1990:0126:1,1991:0214:1,1992:0203:1,1993:0122:1,1994:0209:0,1995:0130:1,1996:0218:1,1997:0206:0,1998:0127:0,1999:0215:1,2000:0204:0,2001:0123:0,2002:0211:1,2003:0131:0,2004:0121:1,2005:0208:1,2006:0128:0,2007:0217:1,2008:0206:1,2009:0125:1,2010:0213:1,2011:0202:1,2012:0122:0,2013:0209:0,2014:0130:1,2015:0218:1,2016:0207:0,2017:0127:1,2018:0215:1,2019:0204:1,2020:0124:1,2021:0211:1,2022:0131:0,2023:0121:1,2024:0209:1,2025:0128:0,2026:0216:0,2027:0205:0,2028:0125:0,2029:0212:0,2030:0202:1,2031:0122:0,2032:0210:0,2033:0130:1,2034:0218:1,2035:0207:1,2036:0127:1,2037:0214:1,2038:0203:1,2039:0123:0,2040:0211:0,2041:0131:0,2042:0121:1,2043:0209:1,2044:0129:1,2045:0216:1,2046:0205:1,2047:0125:1,2048:0213:1,2049:0201:0,2050:0122:0,2051:0210:0,2052:0131:1,2053:0218:1,2054:0207:1,2055:0127:1,2056:0214:0,2057:0203:1,2058:0123:0,2059:0211:0,2060:0201:0,2061:0120:0,2062:0208:0,2063:0128:0,2064:0216:1,2065:0204:0,2066:0125:1,2067:0213:1,2068:0202:0,2069:0122:1,2070:0210:1,2071:0130:1,2072:0218:1,2073:0206:1,2074:0126:0,2075:0214:0,2076:0204:1,2077:0123:0,2078:0211:0,2079:0201:1,2080:0121:1,2081:0208:1,2082:0128:1,2083:0216:1,2084:0205:0,2085:0125:1,2086:0213:1,2087:0202:0,2088:0123:1,2089:0209:0,2090:0129:0,2091:0217:0,2092:0206:0,2093:0126:0,2094:0214:0,2095:0204:1,2096:0124:0,2097:0211:1,2098:0131:1,2099:0120:1,2100:0208:1';
++const CHUXI = (() => {
++  const map = new Map();
++  for (const item of CHUXI_TABLE.split(',')) {
++    const [y, md, has30] = item.split(':');
++    map.set(Number(y), { month: Number(md.slice(0, 2)), day: Number(md.slice(2, 4)), has30: has30 === '1' });
++  }
++  return map;
++})();
++// 节气表（1950–2100）：立春/清明/冬至的公历日期。格式 "年份:立春,清明,冬至"。
++const JIEQI_TABLE = '1950:0204,0405,1222;1951:0204,0405,1223;1952:0205,0405,1222;1953:0204,0405,1222;1954:0204,0405,1222;1955:0204,0405,1222;1956:0205,0405,1222;1957:0204,0405,1222;1958:0204,0405,1222;1959:0204,0405,1222;1960:0205,0405,1222;1961:0204,0405,1222;1962:0204,0405,1222;1963:0204,0405,1222;1964:0205,0405,1222;1965:0204,0405,1222;1966:0204,0405,1222;1967:0204,0405,1222;1968:0205,0405,1222;1969:0204,0405,1222;1970:0204,0405,1222;1971:0204,0405,1222;1972:0205,0405,1222;1973:0204,0405,1222;1974:0204,0405,1222;1975:0204,0405,1222;1976:0205,0404,1222;1977:0204,0405,1222;1978:0204,0405,1222;1979:0204,0405,1222;1980:0205,0404,1222;1981:0204,0405,1222;1982:0204,0405,1222;1983:0204,0405,1222;1984:0204,0404,1222;1985:0204,0405,1222;1986:0204,0405,1222;1987:0204,0405,1222;1988:0204,0404,1221;1989:0204,0405,1222;1990:0204,0405,1222;1991:0204,0405,1222;1992:0204,0404,1221;1993:0204,0405,1222;1994:0204,0405,1222;1995:0204,0405,1222;1996:0204,0404,1221;1997:0204,0405,1222;1998:0204,0405,1222;1999:0204,0405,1222;2000:0204,0404,1221;2001:0204,0405,1222;2002:0204,0405,1222;2003:0204,0405,1222;2004:0204,0404,1221;2005:0204,0405,1222;2006:0204,0405,1222;2007:0204,0405,1222;2008:0204,0404,1221;2009:0204,0404,1222;2010:0204,0405,1222;2011:0204,0405,1222;2012:0204,0404,1221;2013:0204,0404,1222;2014:0204,0405,1222;2015:0204,0405,1222;2016:0204,0404,1221;2017:0203,0404,1222;2018:0204,0405,1222;2019:0204,0405,1222;2020:0204,0404,1221;2021:0203,0404,1221;2022:0204,0405,1222;2023:0204,0405,1222;2024:0204,0404,1221;2025:0203,0404,1221;2026:0204,0405,1222;2027:0204,0405,1222;2028:0204,0404,1221;2029:0203,0404,1221;2030:0204,0405,1222;2031:0204,0405,1222;2032:0204,0404,1221;2033:0203,0404,1221;2034:0204,0405,1222;2035:0204,0405,1222;2036:0204,0404,1221;2037:0203,0404,1221;2038:0204,0405,1222;2039:0204,0405,1222;2040:0204,0404,1221;2041:0203,0404,1221;2042:0204,0404,1222;2043:0204,0405,1222;2044:0204,0404,1221;2045:0203,0404,1221;2046:0204,0404,1222;2047:0204,0405,1222;2048:0204,0404,1221;2049:0203,0404,1221;2050:0203,0404,1222;2051:0204,0405,1222;2052:0204,0404,1221;2053:0203,0404,1221;2054:0203,0404,1222;2055:0204,0405,1222;2056:0204,0404,1221;2057:0203,0404,1221;2058:0203,0404,1221;2059:0204,0405,1222;2060:0204,0404,1221;2061:0203,0404,1221;2062:0203,0404,1221;2063:0204,0405,1222;2064:0204,0404,1221;2065:0203,0404,1221;2066:0203,0404,1221;2067:0204,0405,1222;2068:0204,0404,1221;2069:0203,0404,1221;2070:0203,0404,1221;2071:0204,0405,1222;2072:0204,0404,1221;2073:0203,0404,1221;2074:0203,0404,1221;2075:0204,0404,1222;2076:0204,0404,1221;2077:0203,0404,1221;2078:0203,0404,1221;2079:0204,0404,1222;2080:0204,0404,1221;2081:0203,0404,1221;2082:0203,0404,1221;2083:0203,0404,1222;2084:0204,0404,1221;2085:0203,0404,1221;2086:0203,0404,1221;2087:0203,0404,1222;2088:0204,0404,1221;2089:0203,0404,1221;2090:0203,0404,1221;2091:0203,0404,1221;2092:0204,0404,1221;2093:0203,0404,1221;2094:0203,0404,1221;2095:0203,0404,1221;2096:0204,0404,1221;2097:0203,0404,1221;2098:0203,0404,1221;2099:0203,0404,1221;2100:0204,0405,1222';
++const JIEQI = (() => {
++  const map = new Map();
++  const names = ['立春', '清明', '冬至'];
++  for (const item of JIEQI_TABLE.split(';')) {
++    const [y, mds] = item.split(':');
++    const parts = mds.split(',');
++    const entry = {};
++    names.forEach((n, k) => { entry[n] = [Number(parts[k].slice(0, 2)), Number(parts[k].slice(2, 4))]; });
++    map.set(Number(y), entry);
++  }
++  return map;
++})();
++
++const WEEKDAY_MAP = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 0, 天: 0 };
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, year: null, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--help' || arg === '-h') { opts.help = true; }
++    else if (arg.startsWith('--year=')) {
++      const y = Number(arg.slice('--year='.length));
++      if (Number.isInteger(y) && y >= 1900 && y <= 2100) opts.year = y;
++    } else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (v === 'hard' || v === 'advisory' || v === 'none') opts.failOn = v;
++    } else if (!arg.startsWith('-')) opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const p of inputs) {
++    const abs = path.resolve(p);
++    let st;
++    try { st = fs.statSync(abs); } catch (e) { continue; }
++    if (st.isDirectory()) {
++      for (const name of fs.readdirSync(abs).sort()) {
++        if (name.startsWith('.')) continue;
++        const full = path.join(abs, name);
++        const s = fs.statSync(full);
++        if (s.isDirectory()) out.push(...collectFiles([full]));
++        else if (/\.(md|txt)$/i.test(name)) out.push(full);
++      }
++    } else if (/\.(md|txt)$/i.test(abs)) {
++      out.push(abs);
++    }
++  }
++  return out;
++}
++
++function daysInMonth(year, month) {
++  return new Date(year, month, 0).getDate();
++}
++
++function weekdayOf(year, month, day) {
++  return new Date(year, month - 1, day).getDay();
++}
++
++function excerpt(line) {
++  const t = line.trim().replace(/\s+/g, ' ');
++  return t.length > 60 ? `${t.slice(0, 57)}...` : t;
++}
++
++function yearFromText(text) {
++  // 「1998年出生」是出生年，不是叙述当下的年份，不能当参考年
++  const re = /(19\d{2}|20\d{2})\s*年(?!\s*(?:出生|生人|生的|生))/g;
++  let m;
++  while ((m = re.exec(text)) !== null) return Number(m[1]);
++  return null;
++}
++
++function paragraphOf(lines, idx) {
++  let start = idx;
++  while (start > 0 && lines[start - 1].trim() !== '') start -= 1;
++  let end = idx;
++  while (end < lines.length - 1 && lines[end + 1].trim() !== '') end += 1;
++  return lines.slice(start, end + 1).join('\n');
++}
++
++function paragraphBounds(lines, idx) {
++  let start = idx;
++  while (start > 0 && lines[start - 1].trim() !== '') start -= 1;
++  let end = idx;
++  while (end < lines.length - 1 && lines[end + 1].trim() !== '') end += 1;
++  return [start, end];
++}
++
++// 年份就近取值：本行 > 同段落上文最近 > 同段落下文最近 > --year > 无
++function yearNear(lines, idx, fallback) {
++  const own = yearFromText(lines[idx]);
++  if (own) return own;
++  const [start, end] = paragraphBounds(lines, idx);
++  for (let j = idx - 1; j >= start; j -= 1) {
++    const y = yearFromText(lines[j]);
++    if (y) return y;
++  }
++  for (let j = idx + 1; j <= end; j += 1) {
++    const y = yearFromText(lines[j]);
++    if (y) return y;
++  }
++  return fallback || null;
++}
++
++function checkFile(file, opts) {
++  const raw = fs.readFileSync(file, 'utf8');
++  const lines = raw.split(/\r?\n/);
++  const findings = [];
++  const push = (lineIdx, rule, severity, message) => {
++    findings.push({
++      file: path.basename(file),
++      line: lineIdx + 1,
++      rule,
++      severity,
++      message,
++      excerpt: excerpt(lines[lineIdx]),
++    });
++  };
++
++  const reportedAgeParas = new Set();
++  for (let i = 0; i < lines.length; i += 1) {
++    const line = lines[i];
++    const para = paragraphOf(lines, i);
++    const lineYear = yearNear(lines, i, opts.year);
++
++    // 1. 不存在的日期
++    const dateRe = /(\d{1,2})月(\d{1,2})[日号]/g;
++    let m;
++    while ((m = dateRe.exec(line)) !== null) {
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      if (month < 1 || month > 12) {
++        push(i, 'date-exists', 'hard', `日期不存在：${month}月${day}日（月份超出 1–12）`);
++      } else if (day < 1 || day > daysInMonth(opts.year || new Date().getFullYear(), month)) {
++        push(i, 'date-exists', 'hard', `日期不存在：${month}月${day}日（该月只有 ${daysInMonth(opts.year || new Date().getFullYear(), month)} 天）`);
++      }
++    }
++
++    // 2. 日期 + 星期
++    const wdRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:[，,、]|\s)?(?:是|为)?\s*(?:星期|周|礼拜)([一二三四五六日天])/g;
++    while ((m = wdRe.exec(line)) !== null) {
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      const want = WEEKDAY_MAP[m[3]];
++      const year = lineYear;
++      if (!year) {
++        push(i, 'weekday', 'advisory', `${month}月${day}日是星期${m[3]}：文中没写年份，无法核对（可加 --year=YYYY）`);
++        continue;
++      }
++      if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) continue;
++      const actual = weekdayOf(year, month, day);
++      if (actual !== want) {
++        const names = ['日', '一', '二', '三', '四', '五', '六'];
++        push(i, 'weekday', 'hard', `${year}年${month}月${day}日是星期${names[actual]}，不是星期${m[3]}`);
++      }
++    }
++
++    // 3. 大年三十 / 腊月三十（该年腊月只有 29 天则不存在）
++    if (/(腊月三十|腊月卅|大年三十|年三十)/.test(line)) {
++      const year = lineYear;
++      const info = year ? CHUXI.get(year) : null;
++      if (info && !info.has30) {
++        push(i, 'lunar-30', 'hard', `${year} 年没有大年三十（腊月只有 29 天，除夕是腊月廿九）`);
++      } else if (!year) {
++        push(i, 'lunar-30', 'advisory', '提到大年三十：文中没写年份，无法核对');
++      }
++    }
++
++    // 4. 除夕公历日期
++    const chuxiRe = /除夕[^。\n]{0,8}?(\d{1,2})月(\d{1,2})[日号]/g;
++    while ((m = chuxiRe.exec(line)) !== null) {
++      const year = lineYear;
++      const info = year ? CHUXI.get(year) : null;
++      if (!info) continue;
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      if (month !== info.month || day !== info.day) {
++        push(i, 'chuxi-date', 'hard', `${year} 年除夕是 ${info.month} 月 ${info.day} 日，不是 ${month} 月 ${day} 日`);
++      }
++    }
++
++    // 8. 节气公历日期
++    const jqRe = /(立春|清明|冬至)[^。\n]{0,6}?(\d{1,2})月(\d{1,2})[日号]/g;
++    while ((m = jqRe.exec(line)) !== null) {
++      const name = m[1];
++      const year = lineYear;
++      const info = year ? JIEQI.get(year) : null;
++      if (!info) continue;
++      const expect = info[name];
++      const month = Number(m[2]);
++      const day = Number(m[3]);
++      if (month !== expect[0] || day !== expect[1]) {
++        push(i, 'jieqi-date', 'hard', `${year} 年${name}是 ${expect[0]} 月 ${expect[1]} 日，不是 ${month} 月 ${day} 日`);
++      }
++    }
++
++    // 9. 单位换算
++    const unitRules = [
++      { re: /(\d+(?:\.\d+)?)\s*斤\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*公斤/g, k: 0.5, label: '斤→公斤' },
++      { re: /(\d+(?:\.\d+)?)\s*里\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*公里/g, k: 0.5, label: '里→公里' },
++      { re: /(\d+(?:\.\d+)?)\s*两\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*克/g, k: 50, label: '两→克' },
++    ];
++    for (const rule of unitRules) {
++      while ((m = rule.re.exec(line)) !== null) {
++        const from = Number(m[1]);
++        const said = Number(m[2]);
++        const expect = from * rule.k;
++        if (Math.abs(expect - said) > 0.01) {
++          push(i, 'unit', 'hard', `${rule.label}换算对不上：${from} 应等于 ${+expect.toFixed(4)}，文中写 ${said}`);
++        }
++      }
++    }
++
++    // 5. 显式算式
++    const mulRe = /(\d+(?:\.\d+)?)\s*[×xX*✕乘]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)/g;
++    while ((m = mulRe.exec(line)) !== null) {
++      const a = Number(m[1]);
++      const b = Number(m[2]);
++      const c = Number(m[3]);
++      if (Math.abs(a * b - c) > 1e-6) {
++        push(i, 'arithmetic', 'hard', `算式对不上：${a}×${b} 应等于 ${+(a * b).toFixed(6)}，文中写 ${c}`);
++      }
++    }
++    const addRe = /(\d+(?:\.\d+)?)\s*加\s*(\d+(?:\.\d+)?)\s*(?:等于|是)\s*(\d+(?:\.\d+)?)/g;
++    while ((m = addRe.exec(line)) !== null) {
++      const a = Number(m[1]);
++      const b = Number(m[2]);
++      const c = Number(m[3]);
++      if (Math.abs(a + b - c) > 1e-6) {
++        push(i, 'arithmetic', 'hard', `算式对不上：${a}+${b} 应等于 ${+(a + b).toFixed(6)}，文中写 ${c}`);
++      }
++    }
++
++    // 6. 年龄 vs 出生年（同段落）
++    const birthRe = /(19\d{2}|20\d{2})\s*年\s*(?:出生|生人|生的|生)/;
++    const ageRe = /(\d{1,2})\s*岁/;
++    const bm = para.match(birthRe);
++    const am = line.match(ageRe);
++    if (bm && am && !reportedAgeParas.has(para)) {
++      reportedAgeParas.add(para);
++      const birth = Number(bm[1]);
++      const age = Number(am[1]);
++      const year = lineYear || new Date().getFullYear();
++      const diff = year - birth - age;
++      if (diff !== 0 && diff !== 1) {
++        push(i, 'age', 'hard', `${birth} 年出生，${year} 年应是 ${year - birth} 岁（或 ${year - birth - 1} 周岁），文中写 ${age} 岁`);
++      } else if (diff === 1) {
++        push(i, 'age', 'advisory', `${birth} 年出生，${year} 年 ${age} 岁属周岁口径（虚岁 ${year - birth}），确认无前后混用`);
++      }
++    }
++
++    // 7. 日期跨度天数
++    const spanRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:到|至|~|～|—|－|直到)\s*(?:(\d{1,2})月)?(\d{1,2})[日号]?\s*(?:[，,]|\s)?\s*(?:一共|总共|共|整整)?\s*(\d+)\s*天/g;
++    while ((m = spanRe.exec(line)) !== null) {
++      const year = lineYear || new Date().getFullYear();
++      const m1 = Number(m[1]);
++      const d1 = Number(m[2]);
++      const m2 = m[3] ? Number(m[3]) : m1;
++      const d2 = Number(m[4]);
++      const said = Number(m[5]);
++      if (m1 < 1 || m1 > 12 || d1 < 1 || d1 > daysInMonth(year, m1)) continue;
++      if (m2 < 1 || m2 > 12 || d2 < 1 || d2 > daysInMonth(year, m2)) continue;
++      const a = new Date(year, m1 - 1, d1).getTime();
++      const b = new Date(year, m2 - 1, d2).getTime();
++      const diffDays = Math.round((b - a) / 86400000);
++      if (diffDays < 0) continue;
++      if (said !== diffDays && said !== diffDays + 1) {
++        push(i, 'span-days', 'hard', `${m1}月${d1}日到${m2}月${d2}日：不算首尾 ${diffDays} 天、含首尾 ${diffDays + 1} 天，文中写 ${said} 天`);
++      }
++    }
++  }
++
++  return findings;
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) {
++    console.log(USAGE);
++    process.exit(opts.help ? 0 : 2);
++  }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) {
++    console.error('check-facts: 没有可检查的 .md/.txt 文件');
++    process.exit(2);
++  }
++
++  const all = [];
++  for (const f of files) all.push(...checkFile(f, opts));
++
++  const hard = all.filter((x) => x.severity === 'hard');
++  const advisory = all.filter((x) => x.severity === 'advisory');
++
++  if (opts.json) {
++    console.log(JSON.stringify({ files: files.length, hard: hard.length, advisory: advisory.length, findings: all }, null, 2));
++  } else {
++    if (all.length === 0) {
++      console.log(`check-facts: 未发现可复算的事实错误（检查了 ${files.length} 个文件）`);
++    } else {
++      for (const f of all) {
++        const tag = f.severity === 'hard' ? '硬错' : '提示';
++        console.log(`[${tag}] ${f.file}:${f.line} ${f.rule} — ${f.message}`);
++        console.log(`        ${f.excerpt}`);
++      }
++      console.log(`check-facts: ${hard.length} 处硬错 / ${advisory.length} 处提示（检查了 ${files.length} 个文件）`);
++    }
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  if (opts.failOn === 'advisory' && all.length > 0) process.exit(1);
++  if (opts.check && hard.length > 0) process.exit(1);
++  process.exit(0);
++}
++
++main();
+--- /dev/null
++++ b/skills/story-short-write/scripts/check-typos.js
+@@ -0,0 +1,297 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-typos.js [--check] [--json] [--fix] [--fail-on=hard|advisory|none] <file|dir...>
++
++确定性错别字检查（只报告，不改稿；加 --fix 才自动改）——给「审核校正」补上最容易漏的一类：
++  - 词级错别字（成语/常用词）：如「按步就班」「迫不急待」「再接再励」「好象」「帐号」——命中即报硬错
++  - 易混字（需看上下文、不敢自动改）：如「做为」「部份」「象样」——只提示
++
++--fix 只替换硬错词级条目（保留原文其余不动），替换前会打印改了什么。
++白名单：在项目根目录放 .typo-whitelist，一行一个词/片段，命中的行整行跳过（用于人名、方言、刻意写法）。
++
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++// 词级错别字：命中即硬错，--fix 可自动替换。
++const WORD_PAIRS = [
++  ['按步就班', '按部就班'],
++  ['迫不急待', '迫不及待'],
++  ['再接再励', '再接再厉'],
++  ['一愁莫展', '一筹莫展'],
++  ['走头无路', '走投无路'],
++  ['甘败下风', '甘拜下风'],
++  ['自抱自弃', '自暴自弃'],
++  ['变本加利', '变本加厉'],
++  ['不径而走', '不胫而走'],
++  ['出奇不意', '出其不意'],
++  ['穿流不息', '川流不息'],
++  ['谈笑风声', '谈笑风生'],
++  ['心心相映', '心心相印'],
++  ['世外桃园', '世外桃源'],
++  ['旁证博引', '旁征博引'],
++  ['默守成规', '墨守成规'],
++  ['黄梁一梦', '黄粱一梦'],
++  ['美仑美奂', '美轮美奂'],
++  ['弱不经风', '弱不禁风'],
++  ['声名雀起', '声名鹊起'],
++  ['相形见拙', '相形见绌'],
++  ['一诺千斤', '一诺千金'],
++  ['有持无恐', '有恃无恐'],
++  ['再劫难逃', '在劫难逃'],
++  ['仗义直言', '仗义执言'],
++  ['直接了当', '直截了当'],
++  ['蛛丝蚂迹', '蛛丝马迹'],
++  ['坐无虚席', '座无虚席'],
++  ['明火执杖', '明火执仗'],
++  ['人才倍出', '人才辈出'],
++  ['融汇贯通', '融会贯通'],
++  ['张灯结采', '张灯结彩'],
++  ['披星带月', '披星戴月'],
++  ['一股作气', '一鼓作气'],
++  ['不记其数', '不计其数'],
++  ['不醒人事', '不省人事'],
++  ['病入膏盲', '病入膏肓'],
++  ['鬼鬼崇崇', '鬼鬼祟祟'],
++  ['汗流夹背', '汗流浃背'],
++  ['换然一新', '焕然一新'],
++  ['破斧沉舟', '破釜沉舟'],
++  ['契而不舍', '锲而不舍'],
++  ['真知卓见', '真知灼见'],
++  ['挺而走险', '铤而走险'],
++  ['滥芋充数', '滥竽充数'],
++  ['烩炙人口', '脍炙人口'],
++  ['纷至踏来', '纷至沓来'],
++  ['暗然失色', '黯然失色'],
++  ['心无旁鹜', '心无旁骛'],
++  ['好高鹜远', '好高骛远'],
++  ['蜂涌而至', '蜂拥而至'],
++  ['陈词烂调', '陈词滥调'],
++  ['提心掉胆', '提心吊胆'],
++  ['天翻地复', '天翻地覆'],
++  ['晃然大悟', '恍然大悟'],
++  ['追悔莫急', '追悔莫及'],
++  ['再所不惜', '在所不惜'],
++  ['再所不辞', '在所不辞'],
++  ['凭心而论', '平心而论'],
++  ['莫明其妙', '莫名其妙'],
++  ['震憾', '震撼'],
++  ['遗撼', '遗憾'],
++  ['暴燥', '暴躁'],
++  ['急燥', '急躁'],
++  ['幅射', '辐射'],
++  ['峻工', '竣工'],
++  ['决择', '抉择'],
++  ['脉博', '脉搏'],
++  ['搏奕', '博弈'],
++  ['松泄', '松懈'],
++  ['精萃', '精粹'],
++  ['气慨', '气概'],
++  ['风彩', '风采'],
++  ['凑和', '凑合'],
++  ['寒喧', '寒暄'],
++  ['宣泻', '宣泄'],
++  ['冒味', '冒昧'],
++  ['针贬', '针砭'],
++  ['磋跎', '蹉跎'],
++  ['含首', '颔首'],
++  ['垫伏', '蛰伏'],
++  ['膺品', '赝品'],
++  ['帐号', '账号'],
++  ['帐本', '账本'],
++  ['结帐', '结账'],
++  ['算帐', '算账'],
++  ['欠帐', '欠账'],
++  ['对帐', '对账'],
++  ['记帐', '记账'],
++  ['还帐', '还账'],
++  ['赖帐', '赖账'],
++  ['转帐', '转账'],
++  ['查帐', '查账'],
++  ['帐单', '账单'],
++  ['帐目', '账目'],
++  ['帐款', '账款'],
++  ['既使', '即使'],
++  ['必须品', '必需品'],
++  ['座落', '坐落'],
++  ['座镇', '坐镇'],
++];
++
++// 带上下文的硬错（正则）：避开「景象是」「按装修」这类误伤，不自动改。
++const CONTEXT_HARD = [
++  { re: /(?<![景象印影形现])好象/g, right: '好像', label: '「好象」应为「好像」' },
++  { re: /(?<![景象印影形现])象是/g, right: '像是', label: '表示「像」时用「像是」' },
++  { re: /(?<![景象印影形现])象个/g, right: '像个', label: '表示「像」时用「像个」' },
++  { re: /(?<![景象印影形现])象话/g, right: '像话', label: '表示「像」时用「像话」' },
++  { re: /(?<![可所加予难足])以经/g, right: '已经', label: '「以经」应为「已经」' },
++  { re: /(?<![早而不])已后/g, right: '以后', label: '「已后」应为「以后」' },
++  { re: /按装(?![修潢饰])/g, right: '安装', label: '「按装」应为「安装」' },
++];
++
++// 易混字：只提示，不自动改（要看上下文或本就两可）。
++const ADVISORY_PAIRS = [
++  ['做为', '作为', '「做为」一般写作「作为」'],
++  ['部份', '部分', '「部份」是港台写法，简体一般用「部分」'],
++  ['象样', '像样', '表示「像」的意思时用「像样」'],
++  ['反应出', '反映出', '「反映出」表示呈现，「反应」是回应'],
++  ['必需要', '必须要', '「必须要」用「须」'],
++];
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, fix: false, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--fix') opts.fix = true;
++    else if (arg === '--help' || arg === '-h') opts.help = true;
++    else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (!['hard', 'advisory', 'none'].includes(v)) { console.error(`--fail-on 只接受 hard|advisory|none：${v}`); process.exit(2); }
++      opts.failOn = v;
++    } else if (arg.startsWith('-')) { console.error(`未知参数：${arg}`); process.exit(2); }
++    else opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const input of inputs) {
++    const p = path.resolve(input);
++    if (!fs.existsSync(p)) continue;
++    const st = fs.statSync(p);
++    if (st.isDirectory()) {
++      for (const name of fs.readdirSync(p)) {
++        if (name.startsWith('.')) continue;
++        out.push(...collectFiles([path.join(p, name)]));
++      }
++    } else if (/\.(md|txt)$/i.test(p)) {
++      out.push(p);
++    }
++  }
++  return out;
++}
++
++function loadWhitelist(dir) {
++  const words = new Set();
++  let cur = dir;
++  for (let i = 0; i < 6; i++) {
++    const file = path.join(cur, '.typo-whitelist');
++    if (fs.existsSync(file)) {
++      for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
++        const w = raw.trim();
++        if (w && !w.startsWith('#')) words.add(w);
++      }
++      break;
++    }
++    const parent = path.dirname(cur);
++    if (parent === cur) break;
++    cur = parent;
++  }
++  return words;
++}
++
++function excerpt(line) {
++  return line.length <= 60 ? line : `${line.slice(0, 57)}...`;
++}
++
++function checkFile(file, whitelist) {
++  const findings = [];
++  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
++  lines.forEach((line, idx) => {
++    if (!line.trim()) return;
++    for (const w of whitelist) {
++      if (line.includes(w)) return;
++    }
++    for (const [wrong, right] of WORD_PAIRS) {
++      let from = 0;
++      while (true) {
++        const at = line.indexOf(wrong, from);
++        if (at === -1) break;
++        findings.push({
++          file, line: idx + 1, id: 'typo', severity: 'hard',
++          message: `错别字：「${wrong}」应为「${right}」`, excerpt: excerpt(line),
++        });
++        from = at + wrong.length;
++      }
++    }
++    for (const rule of CONTEXT_HARD) {
++      rule.re.lastIndex = 0;
++      while (rule.re.test(line)) {
++        findings.push({
++          file, line: idx + 1, id: 'typo-context', severity: 'hard',
++          message: `${rule.label}（→「${rule.right}」）`, excerpt: excerpt(line),
++        });
++        break;
++      }
++    }
++    for (const [wrong, right, why] of ADVISORY_PAIRS) {
++      if (line.includes(wrong)) {
++        findings.push({
++          file, line: idx + 1, id: 'typo-mixed', severity: 'advisory',
++          message: `${why}（「${wrong}」→「${right}」）`, excerpt: excerpt(line),
++        });
++      }
++    }
++  });
++  return findings;
++}
++
++function fixFile(file) {
++  let text = fs.readFileSync(file, 'utf8');
++  let count = 0;
++  for (const [wrong, right] of WORD_PAIRS) {
++    if (!text.includes(wrong)) continue;
++    const parts = text.split(wrong);
++    count += parts.length - 1;
++    text = parts.join(right);
++  }
++  if (count > 0) fs.writeFileSync(file, text, 'utf8');
++  return count;
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) { console.log(USAGE); process.exit(0); }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) { console.error('没有找到 .md / .txt 文件'); process.exit(2); }
++
++  if (opts.fix) {
++    let total = 0;
++    for (const file of files) {
++      const n = fixFile(file);
++      if (n > 0) { console.log(`已改 ${path.relative(process.cwd(), file)}：${n} 处`); total += n; }
++    }
++    console.log(`check-typos --fix：共替换 ${total} 处`);
++    if (total === 0) console.log('没有需要替换的词级错别字');
++    process.exit(0);
++  }
++
++  const whitelist = loadWhitelist(process.cwd());
++  const findings = [];
++  for (const file of files) findings.push(...checkFile(file, whitelist));
++  findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
++
++  if (opts.json) {
++    console.log(JSON.stringify({ files: files.length, hard: findings.filter(f => f.severity === 'hard').length, advisory: findings.filter(f => f.severity === 'advisory').length, findings }, null, 2));
++  } else {
++    for (const f of findings) {
++      console.log(`[${f.severity === 'hard' ? '硬错' : '提示'}] ${path.relative(process.cwd(), f.file)}:${f.line} ${f.id} — ${f.message}`);
++      console.log(`        ${f.excerpt}`);
++    }
++    const hard = findings.filter(f => f.severity === 'hard').length;
++    const adv = findings.filter(f => f.severity === 'advisory').length;
++    console.log(`check-typos: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  const hard = findings.some(f => f.severity === 'hard');
++  const adv = findings.some(f => f.severity === 'advisory');
++  if (opts.check && (hard || (opts.failOn === 'advisory' && adv))) process.exit(1);
++  process.exit(0);
++}
++
++if (require.main === module) main();
++module.exports = { WORD_PAIRS, CONTEXT_HARD, ADVISORY_PAIRS };
+--- /dev/null
++++ b/skills/story-short-write/scripts/check-compliance.js
+@@ -0,0 +1,156 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-compliance.js [--check] [--json] [--fail-on=hard|advisory|none] <file|dir...>
++
++投稿前合规自检（只报告，不改稿）：
++  硬错（必须改，会被平台卡或判违规）：
++    - 站外引流：微信号/QQ号/公众号/二维码/外链/手机号/「私信我领」这类导流话术
++  提示（看情况改，人工确认）：
++    - 广告法极限词：全网最/史上最/第一品牌/国家级/绝对……（小说里当修辞可留，当卖点就删）
++    - 真实品牌、平台名、名人姓名：投稿一般要求化名，确认是否要改
++  脚本抓不了、必须人工过一遍的：涉政、涉黄、涉暴、自残自杀细节、真实案件、未成年人相关、地域/民族歧视。
++
++白名单：项目根目录放 .compliance-whitelist，一行一个片段，命中的行跳过（如剧情需要写微信号）。
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++const HARD_RULES = [
++  { id: 'wechat', re: /(?:加|搜|找|V信|vx|VX|微信)\s*(?:号)?\s*[:：]?\s*[A-Za-z0-9_-]{5,}/g, label: '疑似微信号（站外引流）' },
++  { id: 'wechat-word', re: /(?:加|添加|私聊)\s*微信|微信\s*[:：]/g, label: '出现「加微信/微信号」（站外引流）' },
++  { id: 'qq', re: /QQ(?:号|群)?\s*[:：]?\s*\d{5,}/g, label: '疑似 QQ 号/群号（站外引流）' },
++  { id: 'official-account', re: /公众号\s*[:：]?\s*[^\s，。！？]{2,}/g, label: '疑似公众号（站外引流）' },
++  { id: 'qrcode', re: /(?:扫|长按|识别)\s*(?:一下)?\s*二维码|扫码\s*(?:关注|领取|加|进)/g, label: '出现二维码/扫码（站外引流）' },
++  { id: 'cta', re: /(?:关注|私信|点赞)\s*(?:我|作者|本号)\s*(?:领取|获取|拿|送)|私信我\s*(?:领|要)/g, label: '导流话术' },
++  { id: 'url', re: /(?:https?:\/\/|www\.)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\S*/g, label: '外链' },
++  { id: 'phone', re: /(?<!\d)1[3-9]\d{9}(?!\d)/g, label: '疑似手机号（站外引流）' },
++];
++
++const ADVISORY_RULES = [
++  { id: 'superlative', re: /(?:全网|史上|天下)\s*最|第一品牌|国家级|世界级|绝对(?:不|没有|能|会)?\s*[^，。]{0,4}?的|100%\s*(?:有效|安全|成功)/g, label: '广告法极限词（当卖点就删，当修辞可留）' },
++  { id: 'real-brand', re: /(?:淘宝|天猫|京东|拼多多|微信|支付宝|抖音|快手|美团|饿了么|百度|华为|苹果|小米|奔驰|宝马|奥迪|耐克|阿迪达斯|星巴克|肯德基|麦当劳|可口可乐|百事可乐|茅台|五粮液|朋友圈|微信支付)/g, label: '真实品牌/平台名（投稿一般要化名）' },
++  { id: 'platform-name', re: /(?:番茄小说|番茄|七猫|起点|晋江|知乎|盐言|黑岩|点众|掌阅)/g, label: '出现写作平台名（正文里一般不要）' },
++];
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--help' || arg === '-h') opts.help = true;
++    else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (!['hard', 'advisory', 'none'].includes(v)) { console.error(`--fail-on 只接受 hard|advisory|none：${v}`); process.exit(2); }
++      opts.failOn = v;
++    } else if (arg.startsWith('-')) { console.error(`未知参数：${arg}`); process.exit(2); }
++    else opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const input of inputs) {
++    const p = path.resolve(input);
++    if (!fs.existsSync(p)) continue;
++    if (fs.statSync(p).isDirectory()) {
++      for (const name of fs.readdirSync(p)) {
++        if (name.startsWith('.')) continue;
++        out.push(...collectFiles([path.join(p, name)]));
++      }
++    } else if (/\.(md|txt)$/i.test(p)) out.push(p);
++  }
++  return out;
++}
++
++function loadWhitelist(dir) {
++  const words = new Set();
++  let cur = dir;
++  for (let i = 0; i < 6; i++) {
++    const file = path.join(cur, '.compliance-whitelist');
++    if (fs.existsSync(file)) {
++      for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
++        const w = raw.trim();
++        if (w && !w.startsWith('#')) words.add(w);
++      }
++      break;
++    }
++    const parent = path.dirname(cur);
++    if (parent === cur) break;
++    cur = parent;
++  }
++  return words;
++}
++
++function excerpt(line) {
++  return line.length <= 60 ? line : `${line.slice(0, 57)}...`;
++}
++
++function scan(file, whitelist, findings) {
++  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
++  lines.forEach((line, idx) => {
++    if (!line.trim()) return;
++    for (const w of whitelist) if (line.includes(w)) return;
++    for (const rule of HARD_RULES) {
++      rule.re.lastIndex = 0;
++      let m;
++      while ((m = rule.re.exec(line)) !== null) {
++        findings.push({ file, line: idx + 1, id: rule.id, severity: 'hard', message: `${rule.label}：「${m[0]}」`, excerpt: excerpt(line) });
++        if (m[0].length === 0) break;
++      }
++    }
++    for (const rule of ADVISORY_RULES) {
++      rule.re.lastIndex = 0;
++      const seen = new Set();
++      let m;
++      while ((m = rule.re.exec(line)) !== null) {
++        if (seen.has(m[0])) continue;
++        seen.add(m[0]);
++        findings.push({ file, line: idx + 1, id: rule.id, severity: 'advisory', message: `${rule.label}：「${m[0]}」`, excerpt: excerpt(line) });
++        if (m[0].length === 0) break;
++      }
++    }
++  });
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) { console.log(USAGE); process.exit(0); }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) { console.error('没有找到 .md / .txt 文件'); process.exit(2); }
++
++  const whitelist = loadWhitelist(process.cwd());
++  const findings = [];
++  for (const file of files) scan(file, whitelist, findings);
++  findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
++
++  if (opts.json) {
++    console.log(JSON.stringify({
++      files: files.length,
++      hard: findings.filter(f => f.severity === 'hard').length,
++      advisory: findings.filter(f => f.severity === 'advisory').length,
++      findings,
++      manual: '涉政/涉黄/涉暴/自残/真实案件/未成年人相关，脚本抓不了，必须人工过一遍',
++    }, null, 2));
++  } else {
++    for (const f of findings) {
++      console.log(`[${f.severity === 'hard' ? '硬错' : '提示'}] ${path.relative(process.cwd(), f.file)}:${f.line} ${f.id} — ${f.message}`);
++      console.log(`        ${f.excerpt}`);
++    }
++    const hard = findings.filter(f => f.severity === 'hard').length;
++    const adv = findings.filter(f => f.severity === 'advisory').length;
++    console.log(`check-compliance: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
++    console.log('人工必查：涉政/涉黄/涉暴/自残/真实案件/未成年人相关——脚本抓不了');
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  const hard = findings.some(f => f.severity === 'hard');
++  const adv = findings.some(f => f.severity === 'advisory');
++  if (opts.check && (hard || (opts.failOn === 'advisory' && adv))) process.exit(1);
++  process.exit(0);
++}
++
++if (require.main === module) main();
++module.exports = { HARD_RULES, ADVISORY_RULES };
+--- /dev/null
++++ b/skills/story-long-write/scripts/check-facts.js
+@@ -0,0 +1,352 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-facts.js [--check] [--json] [--year=YYYY] [--fail-on=hard|advisory] <file|dir...>
++
++确定性事实检查（只报告，不改稿）——给「审核校正」的「审」提供可复算的硬依据，不靠模型自己心算：
++  - 日期与星期：X月X日 + 星期/周/礼拜 是否对得上（含不存在的日期，如 2月30日）
++  - 农历：1950–2100 年除夕的公历日期、该年腊月有没有三十（大年三十）是否写错
++  - 节气：立春/清明/冬至的公历日期是否写错
++  - 单位：X斤=Y公斤、X里=Y公里、X两=Y克 的换算是否写错
++  - 算式：显式写出的 A×B=C / A加B等于C 是否算错
++  - 年龄：出生年与岁数是否对得上（虚岁/周岁差 1 岁只提示）
++  - 跨度：X月X日到Y月Y日共N天 是否对得上（含首尾或不算首尾都算过）
++
++不做（模型自己核）：金额×次数的跨句推算、人物口供、道具账目、时间线因果——这些没有固定写法，脚本抓不准。
++年份取值优先级：--year 显式指定 > 同一段落里出现的 20XX年 > 无法确定（只提示不判错）。
++
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++// 农历腊月表（1950–2100）：除夕的公历日期，以及该年腊月有没有三十。
++// 数据由天文历算逐日推算（lunar-javascript），格式 "年份:月日:腊月三十(1/0)"。
++const CHUXI_TABLE = '1950:0216:1,1951:0205:0,1952:0126:1,1953:0213:1,1954:0202:0,1955:0123:1,1956:0211:1,1957:0130:1,1958:0217:0,1959:0207:1,1960:0127:0,1961:0214:0,1962:0204:1,1963:0124:0,1964:0212:0,1965:0201:1,1966:0120:0,1967:0208:0,1968:0129:1,1969:0216:1,1970:0205:0,1971:0126:1,1972:0214:1,1973:0202:1,1974:0122:1,1975:0210:1,1976:0130:1,1977:0217:1,1978:0206:0,1979:0127:0,1980:0215:0,1981:0204:1,1982:0124:1,1983:0212:1,1984:0201:1,1985:0219:1,1986:0208:1,1987:0128:0,1988:0216:0,1989:0205:0,1990:0126:1,1991:0214:1,1992:0203:1,1993:0122:1,1994:0209:0,1995:0130:1,1996:0218:1,1997:0206:0,1998:0127:0,1999:0215:1,2000:0204:0,2001:0123:0,2002:0211:1,2003:0131:0,2004:0121:1,2005:0208:1,2006:0128:0,2007:0217:1,2008:0206:1,2009:0125:1,2010:0213:1,2011:0202:1,2012:0122:0,2013:0209:0,2014:0130:1,2015:0218:1,2016:0207:0,2017:0127:1,2018:0215:1,2019:0204:1,2020:0124:1,2021:0211:1,2022:0131:0,2023:0121:1,2024:0209:1,2025:0128:0,2026:0216:0,2027:0205:0,2028:0125:0,2029:0212:0,2030:0202:1,2031:0122:0,2032:0210:0,2033:0130:1,2034:0218:1,2035:0207:1,2036:0127:1,2037:0214:1,2038:0203:1,2039:0123:0,2040:0211:0,2041:0131:0,2042:0121:1,2043:0209:1,2044:0129:1,2045:0216:1,2046:0205:1,2047:0125:1,2048:0213:1,2049:0201:0,2050:0122:0,2051:0210:0,2052:0131:1,2053:0218:1,2054:0207:1,2055:0127:1,2056:0214:0,2057:0203:1,2058:0123:0,2059:0211:0,2060:0201:0,2061:0120:0,2062:0208:0,2063:0128:0,2064:0216:1,2065:0204:0,2066:0125:1,2067:0213:1,2068:0202:0,2069:0122:1,2070:0210:1,2071:0130:1,2072:0218:1,2073:0206:1,2074:0126:0,2075:0214:0,2076:0204:1,2077:0123:0,2078:0211:0,2079:0201:1,2080:0121:1,2081:0208:1,2082:0128:1,2083:0216:1,2084:0205:0,2085:0125:1,2086:0213:1,2087:0202:0,2088:0123:1,2089:0209:0,2090:0129:0,2091:0217:0,2092:0206:0,2093:0126:0,2094:0214:0,2095:0204:1,2096:0124:0,2097:0211:1,2098:0131:1,2099:0120:1,2100:0208:1';
++const CHUXI = (() => {
++  const map = new Map();
++  for (const item of CHUXI_TABLE.split(',')) {
++    const [y, md, has30] = item.split(':');
++    map.set(Number(y), { month: Number(md.slice(0, 2)), day: Number(md.slice(2, 4)), has30: has30 === '1' });
++  }
++  return map;
++})();
++// 节气表（1950–2100）：立春/清明/冬至的公历日期。格式 "年份:立春,清明,冬至"。
++const JIEQI_TABLE = '1950:0204,0405,1222;1951:0204,0405,1223;1952:0205,0405,1222;1953:0204,0405,1222;1954:0204,0405,1222;1955:0204,0405,1222;1956:0205,0405,1222;1957:0204,0405,1222;1958:0204,0405,1222;1959:0204,0405,1222;1960:0205,0405,1222;1961:0204,0405,1222;1962:0204,0405,1222;1963:0204,0405,1222;1964:0205,0405,1222;1965:0204,0405,1222;1966:0204,0405,1222;1967:0204,0405,1222;1968:0205,0405,1222;1969:0204,0405,1222;1970:0204,0405,1222;1971:0204,0405,1222;1972:0205,0405,1222;1973:0204,0405,1222;1974:0204,0405,1222;1975:0204,0405,1222;1976:0205,0404,1222;1977:0204,0405,1222;1978:0204,0405,1222;1979:0204,0405,1222;1980:0205,0404,1222;1981:0204,0405,1222;1982:0204,0405,1222;1983:0204,0405,1222;1984:0204,0404,1222;1985:0204,0405,1222;1986:0204,0405,1222;1987:0204,0405,1222;1988:0204,0404,1221;1989:0204,0405,1222;1990:0204,0405,1222;1991:0204,0405,1222;1992:0204,0404,1221;1993:0204,0405,1222;1994:0204,0405,1222;1995:0204,0405,1222;1996:0204,0404,1221;1997:0204,0405,1222;1998:0204,0405,1222;1999:0204,0405,1222;2000:0204,0404,1221;2001:0204,0405,1222;2002:0204,0405,1222;2003:0204,0405,1222;2004:0204,0404,1221;2005:0204,0405,1222;2006:0204,0405,1222;2007:0204,0405,1222;2008:0204,0404,1221;2009:0204,0404,1222;2010:0204,0405,1222;2011:0204,0405,1222;2012:0204,0404,1221;2013:0204,0404,1222;2014:0204,0405,1222;2015:0204,0405,1222;2016:0204,0404,1221;2017:0203,0404,1222;2018:0204,0405,1222;2019:0204,0405,1222;2020:0204,0404,1221;2021:0203,0404,1221;2022:0204,0405,1222;2023:0204,0405,1222;2024:0204,0404,1221;2025:0203,0404,1221;2026:0204,0405,1222;2027:0204,0405,1222;2028:0204,0404,1221;2029:0203,0404,1221;2030:0204,0405,1222;2031:0204,0405,1222;2032:0204,0404,1221;2033:0203,0404,1221;2034:0204,0405,1222;2035:0204,0405,1222;2036:0204,0404,1221;2037:0203,0404,1221;2038:0204,0405,1222;2039:0204,0405,1222;2040:0204,0404,1221;2041:0203,0404,1221;2042:0204,0404,1222;2043:0204,0405,1222;2044:0204,0404,1221;2045:0203,0404,1221;2046:0204,0404,1222;2047:0204,0405,1222;2048:0204,0404,1221;2049:0203,0404,1221;2050:0203,0404,1222;2051:0204,0405,1222;2052:0204,0404,1221;2053:0203,0404,1221;2054:0203,0404,1222;2055:0204,0405,1222;2056:0204,0404,1221;2057:0203,0404,1221;2058:0203,0404,1221;2059:0204,0405,1222;2060:0204,0404,1221;2061:0203,0404,1221;2062:0203,0404,1221;2063:0204,0405,1222;2064:0204,0404,1221;2065:0203,0404,1221;2066:0203,0404,1221;2067:0204,0405,1222;2068:0204,0404,1221;2069:0203,0404,1221;2070:0203,0404,1221;2071:0204,0405,1222;2072:0204,0404,1221;2073:0203,0404,1221;2074:0203,0404,1221;2075:0204,0404,1222;2076:0204,0404,1221;2077:0203,0404,1221;2078:0203,0404,1221;2079:0204,0404,1222;2080:0204,0404,1221;2081:0203,0404,1221;2082:0203,0404,1221;2083:0203,0404,1222;2084:0204,0404,1221;2085:0203,0404,1221;2086:0203,0404,1221;2087:0203,0404,1222;2088:0204,0404,1221;2089:0203,0404,1221;2090:0203,0404,1221;2091:0203,0404,1221;2092:0204,0404,1221;2093:0203,0404,1221;2094:0203,0404,1221;2095:0203,0404,1221;2096:0204,0404,1221;2097:0203,0404,1221;2098:0203,0404,1221;2099:0203,0404,1221;2100:0204,0405,1222';
++const JIEQI = (() => {
++  const map = new Map();
++  const names = ['立春', '清明', '冬至'];
++  for (const item of JIEQI_TABLE.split(';')) {
++    const [y, mds] = item.split(':');
++    const parts = mds.split(',');
++    const entry = {};
++    names.forEach((n, k) => { entry[n] = [Number(parts[k].slice(0, 2)), Number(parts[k].slice(2, 4))]; });
++    map.set(Number(y), entry);
++  }
++  return map;
++})();
++
++const WEEKDAY_MAP = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 0, 天: 0 };
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, year: null, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--help' || arg === '-h') { opts.help = true; }
++    else if (arg.startsWith('--year=')) {
++      const y = Number(arg.slice('--year='.length));
++      if (Number.isInteger(y) && y >= 1900 && y <= 2100) opts.year = y;
++    } else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (v === 'hard' || v === 'advisory' || v === 'none') opts.failOn = v;
++    } else if (!arg.startsWith('-')) opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const p of inputs) {
++    const abs = path.resolve(p);
++    let st;
++    try { st = fs.statSync(abs); } catch (e) { continue; }
++    if (st.isDirectory()) {
++      for (const name of fs.readdirSync(abs).sort()) {
++        if (name.startsWith('.')) continue;
++        const full = path.join(abs, name);
++        const s = fs.statSync(full);
++        if (s.isDirectory()) out.push(...collectFiles([full]));
++        else if (/\.(md|txt)$/i.test(name)) out.push(full);
++      }
++    } else if (/\.(md|txt)$/i.test(abs)) {
++      out.push(abs);
++    }
++  }
++  return out;
++}
++
++function daysInMonth(year, month) {
++  return new Date(year, month, 0).getDate();
++}
++
++function weekdayOf(year, month, day) {
++  return new Date(year, month - 1, day).getDay();
++}
++
++function excerpt(line) {
++  const t = line.trim().replace(/\s+/g, ' ');
++  return t.length > 60 ? `${t.slice(0, 57)}...` : t;
++}
++
++function yearFromText(text) {
++  // 「1998年出生」是出生年，不是叙述当下的年份，不能当参考年
++  const re = /(19\d{2}|20\d{2})\s*年(?!\s*(?:出生|生人|生的|生))/g;
++  let m;
++  while ((m = re.exec(text)) !== null) return Number(m[1]);
++  return null;
++}
++
++function paragraphOf(lines, idx) {
++  let start = idx;
++  while (start > 0 && lines[start - 1].trim() !== '') start -= 1;
++  let end = idx;
++  while (end < lines.length - 1 && lines[end + 1].trim() !== '') end += 1;
++  return lines.slice(start, end + 1).join('\n');
++}
++
++function paragraphBounds(lines, idx) {
++  let start = idx;
++  while (start > 0 && lines[start - 1].trim() !== '') start -= 1;
++  let end = idx;
++  while (end < lines.length - 1 && lines[end + 1].trim() !== '') end += 1;
++  return [start, end];
++}
++
++// 年份就近取值：本行 > 同段落上文最近 > 同段落下文最近 > --year > 无
++function yearNear(lines, idx, fallback) {
++  const own = yearFromText(lines[idx]);
++  if (own) return own;
++  const [start, end] = paragraphBounds(lines, idx);
++  for (let j = idx - 1; j >= start; j -= 1) {
++    const y = yearFromText(lines[j]);
++    if (y) return y;
++  }
++  for (let j = idx + 1; j <= end; j += 1) {
++    const y = yearFromText(lines[j]);
++    if (y) return y;
++  }
++  return fallback || null;
++}
++
++function checkFile(file, opts) {
++  const raw = fs.readFileSync(file, 'utf8');
++  const lines = raw.split(/\r?\n/);
++  const findings = [];
++  const push = (lineIdx, rule, severity, message) => {
++    findings.push({
++      file: path.basename(file),
++      line: lineIdx + 1,
++      rule,
++      severity,
++      message,
++      excerpt: excerpt(lines[lineIdx]),
++    });
++  };
++
++  const reportedAgeParas = new Set();
++  for (let i = 0; i < lines.length; i += 1) {
++    const line = lines[i];
++    const para = paragraphOf(lines, i);
++    const lineYear = yearNear(lines, i, opts.year);
++
++    // 1. 不存在的日期
++    const dateRe = /(\d{1,2})月(\d{1,2})[日号]/g;
++    let m;
++    while ((m = dateRe.exec(line)) !== null) {
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      if (month < 1 || month > 12) {
++        push(i, 'date-exists', 'hard', `日期不存在：${month}月${day}日（月份超出 1–12）`);
++      } else if (day < 1 || day > daysInMonth(opts.year || new Date().getFullYear(), month)) {
++        push(i, 'date-exists', 'hard', `日期不存在：${month}月${day}日（该月只有 ${daysInMonth(opts.year || new Date().getFullYear(), month)} 天）`);
++      }
++    }
++
++    // 2. 日期 + 星期
++    const wdRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:[，,、]|\s)?(?:是|为)?\s*(?:星期|周|礼拜)([一二三四五六日天])/g;
++    while ((m = wdRe.exec(line)) !== null) {
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      const want = WEEKDAY_MAP[m[3]];
++      const year = lineYear;
++      if (!year) {
++        push(i, 'weekday', 'advisory', `${month}月${day}日是星期${m[3]}：文中没写年份，无法核对（可加 --year=YYYY）`);
++        continue;
++      }
++      if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) continue;
++      const actual = weekdayOf(year, month, day);
++      if (actual !== want) {
++        const names = ['日', '一', '二', '三', '四', '五', '六'];
++        push(i, 'weekday', 'hard', `${year}年${month}月${day}日是星期${names[actual]}，不是星期${m[3]}`);
++      }
++    }
++
++    // 3. 大年三十 / 腊月三十（该年腊月只有 29 天则不存在）
++    if (/(腊月三十|腊月卅|大年三十|年三十)/.test(line)) {
++      const year = lineYear;
++      const info = year ? CHUXI.get(year) : null;
++      if (info && !info.has30) {
++        push(i, 'lunar-30', 'hard', `${year} 年没有大年三十（腊月只有 29 天，除夕是腊月廿九）`);
++      } else if (!year) {
++        push(i, 'lunar-30', 'advisory', '提到大年三十：文中没写年份，无法核对');
++      }
++    }
++
++    // 4. 除夕公历日期
++    const chuxiRe = /除夕[^。\n]{0,8}?(\d{1,2})月(\d{1,2})[日号]/g;
++    while ((m = chuxiRe.exec(line)) !== null) {
++      const year = lineYear;
++      const info = year ? CHUXI.get(year) : null;
++      if (!info) continue;
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      if (month !== info.month || day !== info.day) {
++        push(i, 'chuxi-date', 'hard', `${year} 年除夕是 ${info.month} 月 ${info.day} 日，不是 ${month} 月 ${day} 日`);
++      }
++    }
++
++    // 8. 节气公历日期
++    const jqRe = /(立春|清明|冬至)[^。\n]{0,6}?(\d{1,2})月(\d{1,2})[日号]/g;
++    while ((m = jqRe.exec(line)) !== null) {
++      const name = m[1];
++      const year = lineYear;
++      const info = year ? JIEQI.get(year) : null;
++      if (!info) continue;
++      const expect = info[name];
++      const month = Number(m[2]);
++      const day = Number(m[3]);
++      if (month !== expect[0] || day !== expect[1]) {
++        push(i, 'jieqi-date', 'hard', `${year} 年${name}是 ${expect[0]} 月 ${expect[1]} 日，不是 ${month} 月 ${day} 日`);
++      }
++    }
++
++    // 9. 单位换算
++    const unitRules = [
++      { re: /(\d+(?:\.\d+)?)\s*斤\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*公斤/g, k: 0.5, label: '斤→公斤' },
++      { re: /(\d+(?:\.\d+)?)\s*里\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*公里/g, k: 0.5, label: '里→公里' },
++      { re: /(\d+(?:\.\d+)?)\s*两\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*克/g, k: 50, label: '两→克' },
++    ];
++    for (const rule of unitRules) {
++      while ((m = rule.re.exec(line)) !== null) {
++        const from = Number(m[1]);
++        const said = Number(m[2]);
++        const expect = from * rule.k;
++        if (Math.abs(expect - said) > 0.01) {
++          push(i, 'unit', 'hard', `${rule.label}换算对不上：${from} 应等于 ${+expect.toFixed(4)}，文中写 ${said}`);
++        }
++      }
++    }
++
++    // 5. 显式算式
++    const mulRe = /(\d+(?:\.\d+)?)\s*[×xX*✕乘]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)/g;
++    while ((m = mulRe.exec(line)) !== null) {
++      const a = Number(m[1]);
++      const b = Number(m[2]);
++      const c = Number(m[3]);
++      if (Math.abs(a * b - c) > 1e-6) {
++        push(i, 'arithmetic', 'hard', `算式对不上：${a}×${b} 应等于 ${+(a * b).toFixed(6)}，文中写 ${c}`);
++      }
++    }
++    const addRe = /(\d+(?:\.\d+)?)\s*加\s*(\d+(?:\.\d+)?)\s*(?:等于|是)\s*(\d+(?:\.\d+)?)/g;
++    while ((m = addRe.exec(line)) !== null) {
++      const a = Number(m[1]);
++      const b = Number(m[2]);
++      const c = Number(m[3]);
++      if (Math.abs(a + b - c) > 1e-6) {
++        push(i, 'arithmetic', 'hard', `算式对不上：${a}+${b} 应等于 ${+(a + b).toFixed(6)}，文中写 ${c}`);
++      }
++    }
++
++    // 6. 年龄 vs 出生年（同段落）
++    const birthRe = /(19\d{2}|20\d{2})\s*年\s*(?:出生|生人|生的|生)/;
++    const ageRe = /(\d{1,2})\s*岁/;
++    const bm = para.match(birthRe);
++    const am = line.match(ageRe);
++    if (bm && am && !reportedAgeParas.has(para)) {
++      reportedAgeParas.add(para);
++      const birth = Number(bm[1]);
++      const age = Number(am[1]);
++      const year = lineYear || new Date().getFullYear();
++      const diff = year - birth - age;
++      if (diff !== 0 && diff !== 1) {
++        push(i, 'age', 'hard', `${birth} 年出生，${year} 年应是 ${year - birth} 岁（或 ${year - birth - 1} 周岁），文中写 ${age} 岁`);
++      } else if (diff === 1) {
++        push(i, 'age', 'advisory', `${birth} 年出生，${year} 年 ${age} 岁属周岁口径（虚岁 ${year - birth}），确认无前后混用`);
++      }
++    }
++
++    // 7. 日期跨度天数
++    const spanRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:到|至|~|～|—|－|直到)\s*(?:(\d{1,2})月)?(\d{1,2})[日号]?\s*(?:[，,]|\s)?\s*(?:一共|总共|共|整整)?\s*(\d+)\s*天/g;
++    while ((m = spanRe.exec(line)) !== null) {
++      const year = lineYear || new Date().getFullYear();
++      const m1 = Number(m[1]);
++      const d1 = Number(m[2]);
++      const m2 = m[3] ? Number(m[3]) : m1;
++      const d2 = Number(m[4]);
++      const said = Number(m[5]);
++      if (m1 < 1 || m1 > 12 || d1 < 1 || d1 > daysInMonth(year, m1)) continue;
++      if (m2 < 1 || m2 > 12 || d2 < 1 || d2 > daysInMonth(year, m2)) continue;
++      const a = new Date(year, m1 - 1, d1).getTime();
++      const b = new Date(year, m2 - 1, d2).getTime();
++      const diffDays = Math.round((b - a) / 86400000);
++      if (diffDays < 0) continue;
++      if (said !== diffDays && said !== diffDays + 1) {
++        push(i, 'span-days', 'hard', `${m1}月${d1}日到${m2}月${d2}日：不算首尾 ${diffDays} 天、含首尾 ${diffDays + 1} 天，文中写 ${said} 天`);
++      }
++    }
++  }
++
++  return findings;
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) {
++    console.log(USAGE);
++    process.exit(opts.help ? 0 : 2);
++  }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) {
++    console.error('check-facts: 没有可检查的 .md/.txt 文件');
++    process.exit(2);
++  }
++
++  const all = [];
++  for (const f of files) all.push(...checkFile(f, opts));
++
++  const hard = all.filter((x) => x.severity === 'hard');
++  const advisory = all.filter((x) => x.severity === 'advisory');
++
++  if (opts.json) {
++    console.log(JSON.stringify({ files: files.length, hard: hard.length, advisory: advisory.length, findings: all }, null, 2));
++  } else {
++    if (all.length === 0) {
++      console.log(`check-facts: 未发现可复算的事实错误（检查了 ${files.length} 个文件）`);
++    } else {
++      for (const f of all) {
++        const tag = f.severity === 'hard' ? '硬错' : '提示';
++        console.log(`[${tag}] ${f.file}:${f.line} ${f.rule} — ${f.message}`);
++        console.log(`        ${f.excerpt}`);
++      }
++      console.log(`check-facts: ${hard.length} 处硬错 / ${advisory.length} 处提示（检查了 ${files.length} 个文件）`);
++    }
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  if (opts.failOn === 'advisory' && all.length > 0) process.exit(1);
++  if (opts.check && hard.length > 0) process.exit(1);
++  process.exit(0);
++}
++
++main();
+--- /dev/null
++++ b/skills/story-long-write/scripts/check-typos.js
+@@ -0,0 +1,297 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-typos.js [--check] [--json] [--fix] [--fail-on=hard|advisory|none] <file|dir...>
++
++确定性错别字检查（只报告，不改稿；加 --fix 才自动改）——给「审核校正」补上最容易漏的一类：
++  - 词级错别字（成语/常用词）：如「按步就班」「迫不急待」「再接再励」「好象」「帐号」——命中即报硬错
++  - 易混字（需看上下文、不敢自动改）：如「做为」「部份」「象样」——只提示
++
++--fix 只替换硬错词级条目（保留原文其余不动），替换前会打印改了什么。
++白名单：在项目根目录放 .typo-whitelist，一行一个词/片段，命中的行整行跳过（用于人名、方言、刻意写法）。
++
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++// 词级错别字：命中即硬错，--fix 可自动替换。
++const WORD_PAIRS = [
++  ['按步就班', '按部就班'],
++  ['迫不急待', '迫不及待'],
++  ['再接再励', '再接再厉'],
++  ['一愁莫展', '一筹莫展'],
++  ['走头无路', '走投无路'],
++  ['甘败下风', '甘拜下风'],
++  ['自抱自弃', '自暴自弃'],
++  ['变本加利', '变本加厉'],
++  ['不径而走', '不胫而走'],
++  ['出奇不意', '出其不意'],
++  ['穿流不息', '川流不息'],
++  ['谈笑风声', '谈笑风生'],
++  ['心心相映', '心心相印'],
++  ['世外桃园', '世外桃源'],
++  ['旁证博引', '旁征博引'],
++  ['默守成规', '墨守成规'],
++  ['黄梁一梦', '黄粱一梦'],
++  ['美仑美奂', '美轮美奂'],
++  ['弱不经风', '弱不禁风'],
++  ['声名雀起', '声名鹊起'],
++  ['相形见拙', '相形见绌'],
++  ['一诺千斤', '一诺千金'],
++  ['有持无恐', '有恃无恐'],
++  ['再劫难逃', '在劫难逃'],
++  ['仗义直言', '仗义执言'],
++  ['直接了当', '直截了当'],
++  ['蛛丝蚂迹', '蛛丝马迹'],
++  ['坐无虚席', '座无虚席'],
++  ['明火执杖', '明火执仗'],
++  ['人才倍出', '人才辈出'],
++  ['融汇贯通', '融会贯通'],
++  ['张灯结采', '张灯结彩'],
++  ['披星带月', '披星戴月'],
++  ['一股作气', '一鼓作气'],
++  ['不记其数', '不计其数'],
++  ['不醒人事', '不省人事'],
++  ['病入膏盲', '病入膏肓'],
++  ['鬼鬼崇崇', '鬼鬼祟祟'],
++  ['汗流夹背', '汗流浃背'],
++  ['换然一新', '焕然一新'],
++  ['破斧沉舟', '破釜沉舟'],
++  ['契而不舍', '锲而不舍'],
++  ['真知卓见', '真知灼见'],
++  ['挺而走险', '铤而走险'],
++  ['滥芋充数', '滥竽充数'],
++  ['烩炙人口', '脍炙人口'],
++  ['纷至踏来', '纷至沓来'],
++  ['暗然失色', '黯然失色'],
++  ['心无旁鹜', '心无旁骛'],
++  ['好高鹜远', '好高骛远'],
++  ['蜂涌而至', '蜂拥而至'],
++  ['陈词烂调', '陈词滥调'],
++  ['提心掉胆', '提心吊胆'],
++  ['天翻地复', '天翻地覆'],
++  ['晃然大悟', '恍然大悟'],
++  ['追悔莫急', '追悔莫及'],
++  ['再所不惜', '在所不惜'],
++  ['再所不辞', '在所不辞'],
++  ['凭心而论', '平心而论'],
++  ['莫明其妙', '莫名其妙'],
++  ['震憾', '震撼'],
++  ['遗撼', '遗憾'],
++  ['暴燥', '暴躁'],
++  ['急燥', '急躁'],
++  ['幅射', '辐射'],
++  ['峻工', '竣工'],
++  ['决择', '抉择'],
++  ['脉博', '脉搏'],
++  ['搏奕', '博弈'],
++  ['松泄', '松懈'],
++  ['精萃', '精粹'],
++  ['气慨', '气概'],
++  ['风彩', '风采'],
++  ['凑和', '凑合'],
++  ['寒喧', '寒暄'],
++  ['宣泻', '宣泄'],
++  ['冒味', '冒昧'],
++  ['针贬', '针砭'],
++  ['磋跎', '蹉跎'],
++  ['含首', '颔首'],
++  ['垫伏', '蛰伏'],
++  ['膺品', '赝品'],
++  ['帐号', '账号'],
++  ['帐本', '账本'],
++  ['结帐', '结账'],
++  ['算帐', '算账'],
++  ['欠帐', '欠账'],
++  ['对帐', '对账'],
++  ['记帐', '记账'],
++  ['还帐', '还账'],
++  ['赖帐', '赖账'],
++  ['转帐', '转账'],
++  ['查帐', '查账'],
++  ['帐单', '账单'],
++  ['帐目', '账目'],
++  ['帐款', '账款'],
++  ['既使', '即使'],
++  ['必须品', '必需品'],
++  ['座落', '坐落'],
++  ['座镇', '坐镇'],
++];
++
++// 带上下文的硬错（正则）：避开「景象是」「按装修」这类误伤，不自动改。
++const CONTEXT_HARD = [
++  { re: /(?<![景象印影形现])好象/g, right: '好像', label: '「好象」应为「好像」' },
++  { re: /(?<![景象印影形现])象是/g, right: '像是', label: '表示「像」时用「像是」' },
++  { re: /(?<![景象印影形现])象个/g, right: '像个', label: '表示「像」时用「像个」' },
++  { re: /(?<![景象印影形现])象话/g, right: '像话', label: '表示「像」时用「像话」' },
++  { re: /(?<![可所加予难足])以经/g, right: '已经', label: '「以经」应为「已经」' },
++  { re: /(?<![早而不])已后/g, right: '以后', label: '「已后」应为「以后」' },
++  { re: /按装(?![修潢饰])/g, right: '安装', label: '「按装」应为「安装」' },
++];
++
++// 易混字：只提示，不自动改（要看上下文或本就两可）。
++const ADVISORY_PAIRS = [
++  ['做为', '作为', '「做为」一般写作「作为」'],
++  ['部份', '部分', '「部份」是港台写法，简体一般用「部分」'],
++  ['象样', '像样', '表示「像」的意思时用「像样」'],
++  ['反应出', '反映出', '「反映出」表示呈现，「反应」是回应'],
++  ['必需要', '必须要', '「必须要」用「须」'],
++];
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, fix: false, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--fix') opts.fix = true;
++    else if (arg === '--help' || arg === '-h') opts.help = true;
++    else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (!['hard', 'advisory', 'none'].includes(v)) { console.error(`--fail-on 只接受 hard|advisory|none：${v}`); process.exit(2); }
++      opts.failOn = v;
++    } else if (arg.startsWith('-')) { console.error(`未知参数：${arg}`); process.exit(2); }
++    else opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const input of inputs) {
++    const p = path.resolve(input);
++    if (!fs.existsSync(p)) continue;
++    const st = fs.statSync(p);
++    if (st.isDirectory()) {
++      for (const name of fs.readdirSync(p)) {
++        if (name.startsWith('.')) continue;
++        out.push(...collectFiles([path.join(p, name)]));
++      }
++    } else if (/\.(md|txt)$/i.test(p)) {
++      out.push(p);
++    }
++  }
++  return out;
++}
++
++function loadWhitelist(dir) {
++  const words = new Set();
++  let cur = dir;
++  for (let i = 0; i < 6; i++) {
++    const file = path.join(cur, '.typo-whitelist');
++    if (fs.existsSync(file)) {
++      for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
++        const w = raw.trim();
++        if (w && !w.startsWith('#')) words.add(w);
++      }
++      break;
++    }
++    const parent = path.dirname(cur);
++    if (parent === cur) break;
++    cur = parent;
++  }
++  return words;
++}
++
++function excerpt(line) {
++  return line.length <= 60 ? line : `${line.slice(0, 57)}...`;
++}
++
++function checkFile(file, whitelist) {
++  const findings = [];
++  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
++  lines.forEach((line, idx) => {
++    if (!line.trim()) return;
++    for (const w of whitelist) {
++      if (line.includes(w)) return;
++    }
++    for (const [wrong, right] of WORD_PAIRS) {
++      let from = 0;
++      while (true) {
++        const at = line.indexOf(wrong, from);
++        if (at === -1) break;
++        findings.push({
++          file, line: idx + 1, id: 'typo', severity: 'hard',
++          message: `错别字：「${wrong}」应为「${right}」`, excerpt: excerpt(line),
++        });
++        from = at + wrong.length;
++      }
++    }
++    for (const rule of CONTEXT_HARD) {
++      rule.re.lastIndex = 0;
++      while (rule.re.test(line)) {
++        findings.push({
++          file, line: idx + 1, id: 'typo-context', severity: 'hard',
++          message: `${rule.label}（→「${rule.right}」）`, excerpt: excerpt(line),
++        });
++        break;
++      }
++    }
++    for (const [wrong, right, why] of ADVISORY_PAIRS) {
++      if (line.includes(wrong)) {
++        findings.push({
++          file, line: idx + 1, id: 'typo-mixed', severity: 'advisory',
++          message: `${why}（「${wrong}」→「${right}」）`, excerpt: excerpt(line),
++        });
++      }
++    }
++  });
++  return findings;
++}
++
++function fixFile(file) {
++  let text = fs.readFileSync(file, 'utf8');
++  let count = 0;
++  for (const [wrong, right] of WORD_PAIRS) {
++    if (!text.includes(wrong)) continue;
++    const parts = text.split(wrong);
++    count += parts.length - 1;
++    text = parts.join(right);
++  }
++  if (count > 0) fs.writeFileSync(file, text, 'utf8');
++  return count;
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) { console.log(USAGE); process.exit(0); }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) { console.error('没有找到 .md / .txt 文件'); process.exit(2); }
++
++  if (opts.fix) {
++    let total = 0;
++    for (const file of files) {
++      const n = fixFile(file);
++      if (n > 0) { console.log(`已改 ${path.relative(process.cwd(), file)}：${n} 处`); total += n; }
++    }
++    console.log(`check-typos --fix：共替换 ${total} 处`);
++    if (total === 0) console.log('没有需要替换的词级错别字');
++    process.exit(0);
++  }
++
++  const whitelist = loadWhitelist(process.cwd());
++  const findings = [];
++  for (const file of files) findings.push(...checkFile(file, whitelist));
++  findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
++
++  if (opts.json) {
++    console.log(JSON.stringify({ files: files.length, hard: findings.filter(f => f.severity === 'hard').length, advisory: findings.filter(f => f.severity === 'advisory').length, findings }, null, 2));
++  } else {
++    for (const f of findings) {
++      console.log(`[${f.severity === 'hard' ? '硬错' : '提示'}] ${path.relative(process.cwd(), f.file)}:${f.line} ${f.id} — ${f.message}`);
++      console.log(`        ${f.excerpt}`);
++    }
++    const hard = findings.filter(f => f.severity === 'hard').length;
++    const adv = findings.filter(f => f.severity === 'advisory').length;
++    console.log(`check-typos: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  const hard = findings.some(f => f.severity === 'hard');
++  const adv = findings.some(f => f.severity === 'advisory');
++  if (opts.check && (hard || (opts.failOn === 'advisory' && adv))) process.exit(1);
++  process.exit(0);
++}
++
++if (require.main === module) main();
++module.exports = { WORD_PAIRS, CONTEXT_HARD, ADVISORY_PAIRS };
+--- /dev/null
++++ b/skills/story-long-write/scripts/check-compliance.js
+@@ -0,0 +1,156 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-compliance.js [--check] [--json] [--fail-on=hard|advisory|none] <file|dir...>
++
++投稿前合规自检（只报告，不改稿）：
++  硬错（必须改，会被平台卡或判违规）：
++    - 站外引流：微信号/QQ号/公众号/二维码/外链/手机号/「私信我领」这类导流话术
++  提示（看情况改，人工确认）：
++    - 广告法极限词：全网最/史上最/第一品牌/国家级/绝对……（小说里当修辞可留，当卖点就删）
++    - 真实品牌、平台名、名人姓名：投稿一般要求化名，确认是否要改
++  脚本抓不了、必须人工过一遍的：涉政、涉黄、涉暴、自残自杀细节、真实案件、未成年人相关、地域/民族歧视。
++
++白名单：项目根目录放 .compliance-whitelist，一行一个片段，命中的行跳过（如剧情需要写微信号）。
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++const HARD_RULES = [
++  { id: 'wechat', re: /(?:加|搜|找|V信|vx|VX|微信)\s*(?:号)?\s*[:：]?\s*[A-Za-z0-9_-]{5,}/g, label: '疑似微信号（站外引流）' },
++  { id: 'wechat-word', re: /(?:加|添加|私聊)\s*微信|微信\s*[:：]/g, label: '出现「加微信/微信号」（站外引流）' },
++  { id: 'qq', re: /QQ(?:号|群)?\s*[:：]?\s*\d{5,}/g, label: '疑似 QQ 号/群号（站外引流）' },
++  { id: 'official-account', re: /公众号\s*[:：]?\s*[^\s，。！？]{2,}/g, label: '疑似公众号（站外引流）' },
++  { id: 'qrcode', re: /(?:扫|长按|识别)\s*(?:一下)?\s*二维码|扫码\s*(?:关注|领取|加|进)/g, label: '出现二维码/扫码（站外引流）' },
++  { id: 'cta', re: /(?:关注|私信|点赞)\s*(?:我|作者|本号)\s*(?:领取|获取|拿|送)|私信我\s*(?:领|要)/g, label: '导流话术' },
++  { id: 'url', re: /(?:https?:\/\/|www\.)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\S*/g, label: '外链' },
++  { id: 'phone', re: /(?<!\d)1[3-9]\d{9}(?!\d)/g, label: '疑似手机号（站外引流）' },
++];
++
++const ADVISORY_RULES = [
++  { id: 'superlative', re: /(?:全网|史上|天下)\s*最|第一品牌|国家级|世界级|绝对(?:不|没有|能|会)?\s*[^，。]{0,4}?的|100%\s*(?:有效|安全|成功)/g, label: '广告法极限词（当卖点就删，当修辞可留）' },
++  { id: 'real-brand', re: /(?:淘宝|天猫|京东|拼多多|微信|支付宝|抖音|快手|美团|饿了么|百度|华为|苹果|小米|奔驰|宝马|奥迪|耐克|阿迪达斯|星巴克|肯德基|麦当劳|可口可乐|百事可乐|茅台|五粮液|朋友圈|微信支付)/g, label: '真实品牌/平台名（投稿一般要化名）' },
++  { id: 'platform-name', re: /(?:番茄小说|番茄|七猫|起点|晋江|知乎|盐言|黑岩|点众|掌阅)/g, label: '出现写作平台名（正文里一般不要）' },
++];
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--help' || arg === '-h') opts.help = true;
++    else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (!['hard', 'advisory', 'none'].includes(v)) { console.error(`--fail-on 只接受 hard|advisory|none：${v}`); process.exit(2); }
++      opts.failOn = v;
++    } else if (arg.startsWith('-')) { console.error(`未知参数：${arg}`); process.exit(2); }
++    else opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const input of inputs) {
++    const p = path.resolve(input);
++    if (!fs.existsSync(p)) continue;
++    if (fs.statSync(p).isDirectory()) {
++      for (const name of fs.readdirSync(p)) {
++        if (name.startsWith('.')) continue;
++        out.push(...collectFiles([path.join(p, name)]));
++      }
++    } else if (/\.(md|txt)$/i.test(p)) out.push(p);
++  }
++  return out;
++}
++
++function loadWhitelist(dir) {
++  const words = new Set();
++  let cur = dir;
++  for (let i = 0; i < 6; i++) {
++    const file = path.join(cur, '.compliance-whitelist');
++    if (fs.existsSync(file)) {
++      for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
++        const w = raw.trim();
++        if (w && !w.startsWith('#')) words.add(w);
++      }
++      break;
++    }
++    const parent = path.dirname(cur);
++    if (parent === cur) break;
++    cur = parent;
++  }
++  return words;
++}
++
++function excerpt(line) {
++  return line.length <= 60 ? line : `${line.slice(0, 57)}...`;
++}
++
++function scan(file, whitelist, findings) {
++  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
++  lines.forEach((line, idx) => {
++    if (!line.trim()) return;
++    for (const w of whitelist) if (line.includes(w)) return;
++    for (const rule of HARD_RULES) {
++      rule.re.lastIndex = 0;
++      let m;
++      while ((m = rule.re.exec(line)) !== null) {
++        findings.push({ file, line: idx + 1, id: rule.id, severity: 'hard', message: `${rule.label}：「${m[0]}」`, excerpt: excerpt(line) });
++        if (m[0].length === 0) break;
++      }
++    }
++    for (const rule of ADVISORY_RULES) {
++      rule.re.lastIndex = 0;
++      const seen = new Set();
++      let m;
++      while ((m = rule.re.exec(line)) !== null) {
++        if (seen.has(m[0])) continue;
++        seen.add(m[0]);
++        findings.push({ file, line: idx + 1, id: rule.id, severity: 'advisory', message: `${rule.label}：「${m[0]}」`, excerpt: excerpt(line) });
++        if (m[0].length === 0) break;
++      }
++    }
++  });
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) { console.log(USAGE); process.exit(0); }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) { console.error('没有找到 .md / .txt 文件'); process.exit(2); }
++
++  const whitelist = loadWhitelist(process.cwd());
++  const findings = [];
++  for (const file of files) scan(file, whitelist, findings);
++  findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
++
++  if (opts.json) {
++    console.log(JSON.stringify({
++      files: files.length,
++      hard: findings.filter(f => f.severity === 'hard').length,
++      advisory: findings.filter(f => f.severity === 'advisory').length,
++      findings,
++      manual: '涉政/涉黄/涉暴/自残/真实案件/未成年人相关，脚本抓不了，必须人工过一遍',
++    }, null, 2));
++  } else {
++    for (const f of findings) {
++      console.log(`[${f.severity === 'hard' ? '硬错' : '提示'}] ${path.relative(process.cwd(), f.file)}:${f.line} ${f.id} — ${f.message}`);
++      console.log(`        ${f.excerpt}`);
++    }
++    const hard = findings.filter(f => f.severity === 'hard').length;
++    const adv = findings.filter(f => f.severity === 'advisory').length;
++    console.log(`check-compliance: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
++    console.log('人工必查：涉政/涉黄/涉暴/自残/真实案件/未成年人相关——脚本抓不了');
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  const hard = findings.some(f => f.severity === 'hard');
++  const adv = findings.some(f => f.severity === 'advisory');
++  if (opts.check && (hard || (opts.failOn === 'advisory' && adv))) process.exit(1);
++  process.exit(0);
++}
++
++if (require.main === module) main();
++module.exports = { HARD_RULES, ADVISORY_RULES };
+--- /dev/null
++++ b/skills/story-review/scripts/check-facts.js
+@@ -0,0 +1,352 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-facts.js [--check] [--json] [--year=YYYY] [--fail-on=hard|advisory] <file|dir...>
++
++确定性事实检查（只报告，不改稿）——给「审核校正」的「审」提供可复算的硬依据，不靠模型自己心算：
++  - 日期与星期：X月X日 + 星期/周/礼拜 是否对得上（含不存在的日期，如 2月30日）
++  - 农历：1950–2100 年除夕的公历日期、该年腊月有没有三十（大年三十）是否写错
++  - 节气：立春/清明/冬至的公历日期是否写错
++  - 单位：X斤=Y公斤、X里=Y公里、X两=Y克 的换算是否写错
++  - 算式：显式写出的 A×B=C / A加B等于C 是否算错
++  - 年龄：出生年与岁数是否对得上（虚岁/周岁差 1 岁只提示）
++  - 跨度：X月X日到Y月Y日共N天 是否对得上（含首尾或不算首尾都算过）
++
++不做（模型自己核）：金额×次数的跨句推算、人物口供、道具账目、时间线因果——这些没有固定写法，脚本抓不准。
++年份取值优先级：--year 显式指定 > 同一段落里出现的 20XX年 > 无法确定（只提示不判错）。
++
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++// 农历腊月表（1950–2100）：除夕的公历日期，以及该年腊月有没有三十。
++// 数据由天文历算逐日推算（lunar-javascript），格式 "年份:月日:腊月三十(1/0)"。
++const CHUXI_TABLE = '1950:0216:1,1951:0205:0,1952:0126:1,1953:0213:1,1954:0202:0,1955:0123:1,1956:0211:1,1957:0130:1,1958:0217:0,1959:0207:1,1960:0127:0,1961:0214:0,1962:0204:1,1963:0124:0,1964:0212:0,1965:0201:1,1966:0120:0,1967:0208:0,1968:0129:1,1969:0216:1,1970:0205:0,1971:0126:1,1972:0214:1,1973:0202:1,1974:0122:1,1975:0210:1,1976:0130:1,1977:0217:1,1978:0206:0,1979:0127:0,1980:0215:0,1981:0204:1,1982:0124:1,1983:0212:1,1984:0201:1,1985:0219:1,1986:0208:1,1987:0128:0,1988:0216:0,1989:0205:0,1990:0126:1,1991:0214:1,1992:0203:1,1993:0122:1,1994:0209:0,1995:0130:1,1996:0218:1,1997:0206:0,1998:0127:0,1999:0215:1,2000:0204:0,2001:0123:0,2002:0211:1,2003:0131:0,2004:0121:1,2005:0208:1,2006:0128:0,2007:0217:1,2008:0206:1,2009:0125:1,2010:0213:1,2011:0202:1,2012:0122:0,2013:0209:0,2014:0130:1,2015:0218:1,2016:0207:0,2017:0127:1,2018:0215:1,2019:0204:1,2020:0124:1,2021:0211:1,2022:0131:0,2023:0121:1,2024:0209:1,2025:0128:0,2026:0216:0,2027:0205:0,2028:0125:0,2029:0212:0,2030:0202:1,2031:0122:0,2032:0210:0,2033:0130:1,2034:0218:1,2035:0207:1,2036:0127:1,2037:0214:1,2038:0203:1,2039:0123:0,2040:0211:0,2041:0131:0,2042:0121:1,2043:0209:1,2044:0129:1,2045:0216:1,2046:0205:1,2047:0125:1,2048:0213:1,2049:0201:0,2050:0122:0,2051:0210:0,2052:0131:1,2053:0218:1,2054:0207:1,2055:0127:1,2056:0214:0,2057:0203:1,2058:0123:0,2059:0211:0,2060:0201:0,2061:0120:0,2062:0208:0,2063:0128:0,2064:0216:1,2065:0204:0,2066:0125:1,2067:0213:1,2068:0202:0,2069:0122:1,2070:0210:1,2071:0130:1,2072:0218:1,2073:0206:1,2074:0126:0,2075:0214:0,2076:0204:1,2077:0123:0,2078:0211:0,2079:0201:1,2080:0121:1,2081:0208:1,2082:0128:1,2083:0216:1,2084:0205:0,2085:0125:1,2086:0213:1,2087:0202:0,2088:0123:1,2089:0209:0,2090:0129:0,2091:0217:0,2092:0206:0,2093:0126:0,2094:0214:0,2095:0204:1,2096:0124:0,2097:0211:1,2098:0131:1,2099:0120:1,2100:0208:1';
++const CHUXI = (() => {
++  const map = new Map();
++  for (const item of CHUXI_TABLE.split(',')) {
++    const [y, md, has30] = item.split(':');
++    map.set(Number(y), { month: Number(md.slice(0, 2)), day: Number(md.slice(2, 4)), has30: has30 === '1' });
++  }
++  return map;
++})();
++// 节气表（1950–2100）：立春/清明/冬至的公历日期。格式 "年份:立春,清明,冬至"。
++const JIEQI_TABLE = '1950:0204,0405,1222;1951:0204,0405,1223;1952:0205,0405,1222;1953:0204,0405,1222;1954:0204,0405,1222;1955:0204,0405,1222;1956:0205,0405,1222;1957:0204,0405,1222;1958:0204,0405,1222;1959:0204,0405,1222;1960:0205,0405,1222;1961:0204,0405,1222;1962:0204,0405,1222;1963:0204,0405,1222;1964:0205,0405,1222;1965:0204,0405,1222;1966:0204,0405,1222;1967:0204,0405,1222;1968:0205,0405,1222;1969:0204,0405,1222;1970:0204,0405,1222;1971:0204,0405,1222;1972:0205,0405,1222;1973:0204,0405,1222;1974:0204,0405,1222;1975:0204,0405,1222;1976:0205,0404,1222;1977:0204,0405,1222;1978:0204,0405,1222;1979:0204,0405,1222;1980:0205,0404,1222;1981:0204,0405,1222;1982:0204,0405,1222;1983:0204,0405,1222;1984:0204,0404,1222;1985:0204,0405,1222;1986:0204,0405,1222;1987:0204,0405,1222;1988:0204,0404,1221;1989:0204,0405,1222;1990:0204,0405,1222;1991:0204,0405,1222;1992:0204,0404,1221;1993:0204,0405,1222;1994:0204,0405,1222;1995:0204,0405,1222;1996:0204,0404,1221;1997:0204,0405,1222;1998:0204,0405,1222;1999:0204,0405,1222;2000:0204,0404,1221;2001:0204,0405,1222;2002:0204,0405,1222;2003:0204,0405,1222;2004:0204,0404,1221;2005:0204,0405,1222;2006:0204,0405,1222;2007:0204,0405,1222;2008:0204,0404,1221;2009:0204,0404,1222;2010:0204,0405,1222;2011:0204,0405,1222;2012:0204,0404,1221;2013:0204,0404,1222;2014:0204,0405,1222;2015:0204,0405,1222;2016:0204,0404,1221;2017:0203,0404,1222;2018:0204,0405,1222;2019:0204,0405,1222;2020:0204,0404,1221;2021:0203,0404,1221;2022:0204,0405,1222;2023:0204,0405,1222;2024:0204,0404,1221;2025:0203,0404,1221;2026:0204,0405,1222;2027:0204,0405,1222;2028:0204,0404,1221;2029:0203,0404,1221;2030:0204,0405,1222;2031:0204,0405,1222;2032:0204,0404,1221;2033:0203,0404,1221;2034:0204,0405,1222;2035:0204,0405,1222;2036:0204,0404,1221;2037:0203,0404,1221;2038:0204,0405,1222;2039:0204,0405,1222;2040:0204,0404,1221;2041:0203,0404,1221;2042:0204,0404,1222;2043:0204,0405,1222;2044:0204,0404,1221;2045:0203,0404,1221;2046:0204,0404,1222;2047:0204,0405,1222;2048:0204,0404,1221;2049:0203,0404,1221;2050:0203,0404,1222;2051:0204,0405,1222;2052:0204,0404,1221;2053:0203,0404,1221;2054:0203,0404,1222;2055:0204,0405,1222;2056:0204,0404,1221;2057:0203,0404,1221;2058:0203,0404,1221;2059:0204,0405,1222;2060:0204,0404,1221;2061:0203,0404,1221;2062:0203,0404,1221;2063:0204,0405,1222;2064:0204,0404,1221;2065:0203,0404,1221;2066:0203,0404,1221;2067:0204,0405,1222;2068:0204,0404,1221;2069:0203,0404,1221;2070:0203,0404,1221;2071:0204,0405,1222;2072:0204,0404,1221;2073:0203,0404,1221;2074:0203,0404,1221;2075:0204,0404,1222;2076:0204,0404,1221;2077:0203,0404,1221;2078:0203,0404,1221;2079:0204,0404,1222;2080:0204,0404,1221;2081:0203,0404,1221;2082:0203,0404,1221;2083:0203,0404,1222;2084:0204,0404,1221;2085:0203,0404,1221;2086:0203,0404,1221;2087:0203,0404,1222;2088:0204,0404,1221;2089:0203,0404,1221;2090:0203,0404,1221;2091:0203,0404,1221;2092:0204,0404,1221;2093:0203,0404,1221;2094:0203,0404,1221;2095:0203,0404,1221;2096:0204,0404,1221;2097:0203,0404,1221;2098:0203,0404,1221;2099:0203,0404,1221;2100:0204,0405,1222';
++const JIEQI = (() => {
++  const map = new Map();
++  const names = ['立春', '清明', '冬至'];
++  for (const item of JIEQI_TABLE.split(';')) {
++    const [y, mds] = item.split(':');
++    const parts = mds.split(',');
++    const entry = {};
++    names.forEach((n, k) => { entry[n] = [Number(parts[k].slice(0, 2)), Number(parts[k].slice(2, 4))]; });
++    map.set(Number(y), entry);
++  }
++  return map;
++})();
++
++const WEEKDAY_MAP = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 0, 天: 0 };
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, year: null, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--help' || arg === '-h') { opts.help = true; }
++    else if (arg.startsWith('--year=')) {
++      const y = Number(arg.slice('--year='.length));
++      if (Number.isInteger(y) && y >= 1900 && y <= 2100) opts.year = y;
++    } else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (v === 'hard' || v === 'advisory' || v === 'none') opts.failOn = v;
++    } else if (!arg.startsWith('-')) opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const p of inputs) {
++    const abs = path.resolve(p);
++    let st;
++    try { st = fs.statSync(abs); } catch (e) { continue; }
++    if (st.isDirectory()) {
++      for (const name of fs.readdirSync(abs).sort()) {
++        if (name.startsWith('.')) continue;
++        const full = path.join(abs, name);
++        const s = fs.statSync(full);
++        if (s.isDirectory()) out.push(...collectFiles([full]));
++        else if (/\.(md|txt)$/i.test(name)) out.push(full);
++      }
++    } else if (/\.(md|txt)$/i.test(abs)) {
++      out.push(abs);
++    }
++  }
++  return out;
++}
++
++function daysInMonth(year, month) {
++  return new Date(year, month, 0).getDate();
++}
++
++function weekdayOf(year, month, day) {
++  return new Date(year, month - 1, day).getDay();
++}
++
++function excerpt(line) {
++  const t = line.trim().replace(/\s+/g, ' ');
++  return t.length > 60 ? `${t.slice(0, 57)}...` : t;
++}
++
++function yearFromText(text) {
++  // 「1998年出生」是出生年，不是叙述当下的年份，不能当参考年
++  const re = /(19\d{2}|20\d{2})\s*年(?!\s*(?:出生|生人|生的|生))/g;
++  let m;
++  while ((m = re.exec(text)) !== null) return Number(m[1]);
++  return null;
++}
++
++function paragraphOf(lines, idx) {
++  let start = idx;
++  while (start > 0 && lines[start - 1].trim() !== '') start -= 1;
++  let end = idx;
++  while (end < lines.length - 1 && lines[end + 1].trim() !== '') end += 1;
++  return lines.slice(start, end + 1).join('\n');
++}
++
++function paragraphBounds(lines, idx) {
++  let start = idx;
++  while (start > 0 && lines[start - 1].trim() !== '') start -= 1;
++  let end = idx;
++  while (end < lines.length - 1 && lines[end + 1].trim() !== '') end += 1;
++  return [start, end];
++}
++
++// 年份就近取值：本行 > 同段落上文最近 > 同段落下文最近 > --year > 无
++function yearNear(lines, idx, fallback) {
++  const own = yearFromText(lines[idx]);
++  if (own) return own;
++  const [start, end] = paragraphBounds(lines, idx);
++  for (let j = idx - 1; j >= start; j -= 1) {
++    const y = yearFromText(lines[j]);
++    if (y) return y;
++  }
++  for (let j = idx + 1; j <= end; j += 1) {
++    const y = yearFromText(lines[j]);
++    if (y) return y;
++  }
++  return fallback || null;
++}
++
++function checkFile(file, opts) {
++  const raw = fs.readFileSync(file, 'utf8');
++  const lines = raw.split(/\r?\n/);
++  const findings = [];
++  const push = (lineIdx, rule, severity, message) => {
++    findings.push({
++      file: path.basename(file),
++      line: lineIdx + 1,
++      rule,
++      severity,
++      message,
++      excerpt: excerpt(lines[lineIdx]),
++    });
++  };
++
++  const reportedAgeParas = new Set();
++  for (let i = 0; i < lines.length; i += 1) {
++    const line = lines[i];
++    const para = paragraphOf(lines, i);
++    const lineYear = yearNear(lines, i, opts.year);
++
++    // 1. 不存在的日期
++    const dateRe = /(\d{1,2})月(\d{1,2})[日号]/g;
++    let m;
++    while ((m = dateRe.exec(line)) !== null) {
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      if (month < 1 || month > 12) {
++        push(i, 'date-exists', 'hard', `日期不存在：${month}月${day}日（月份超出 1–12）`);
++      } else if (day < 1 || day > daysInMonth(opts.year || new Date().getFullYear(), month)) {
++        push(i, 'date-exists', 'hard', `日期不存在：${month}月${day}日（该月只有 ${daysInMonth(opts.year || new Date().getFullYear(), month)} 天）`);
++      }
++    }
++
++    // 2. 日期 + 星期
++    const wdRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:[，,、]|\s)?(?:是|为)?\s*(?:星期|周|礼拜)([一二三四五六日天])/g;
++    while ((m = wdRe.exec(line)) !== null) {
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      const want = WEEKDAY_MAP[m[3]];
++      const year = lineYear;
++      if (!year) {
++        push(i, 'weekday', 'advisory', `${month}月${day}日是星期${m[3]}：文中没写年份，无法核对（可加 --year=YYYY）`);
++        continue;
++      }
++      if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) continue;
++      const actual = weekdayOf(year, month, day);
++      if (actual !== want) {
++        const names = ['日', '一', '二', '三', '四', '五', '六'];
++        push(i, 'weekday', 'hard', `${year}年${month}月${day}日是星期${names[actual]}，不是星期${m[3]}`);
++      }
++    }
++
++    // 3. 大年三十 / 腊月三十（该年腊月只有 29 天则不存在）
++    if (/(腊月三十|腊月卅|大年三十|年三十)/.test(line)) {
++      const year = lineYear;
++      const info = year ? CHUXI.get(year) : null;
++      if (info && !info.has30) {
++        push(i, 'lunar-30', 'hard', `${year} 年没有大年三十（腊月只有 29 天，除夕是腊月廿九）`);
++      } else if (!year) {
++        push(i, 'lunar-30', 'advisory', '提到大年三十：文中没写年份，无法核对');
++      }
++    }
++
++    // 4. 除夕公历日期
++    const chuxiRe = /除夕[^。\n]{0,8}?(\d{1,2})月(\d{1,2})[日号]/g;
++    while ((m = chuxiRe.exec(line)) !== null) {
++      const year = lineYear;
++      const info = year ? CHUXI.get(year) : null;
++      if (!info) continue;
++      const month = Number(m[1]);
++      const day = Number(m[2]);
++      if (month !== info.month || day !== info.day) {
++        push(i, 'chuxi-date', 'hard', `${year} 年除夕是 ${info.month} 月 ${info.day} 日，不是 ${month} 月 ${day} 日`);
++      }
++    }
++
++    // 8. 节气公历日期
++    const jqRe = /(立春|清明|冬至)[^。\n]{0,6}?(\d{1,2})月(\d{1,2})[日号]/g;
++    while ((m = jqRe.exec(line)) !== null) {
++      const name = m[1];
++      const year = lineYear;
++      const info = year ? JIEQI.get(year) : null;
++      if (!info) continue;
++      const expect = info[name];
++      const month = Number(m[2]);
++      const day = Number(m[3]);
++      if (month !== expect[0] || day !== expect[1]) {
++        push(i, 'jieqi-date', 'hard', `${year} 年${name}是 ${expect[0]} 月 ${expect[1]} 日，不是 ${month} 月 ${day} 日`);
++      }
++    }
++
++    // 9. 单位换算
++    const unitRules = [
++      { re: /(\d+(?:\.\d+)?)\s*斤\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*公斤/g, k: 0.5, label: '斤→公斤' },
++      { re: /(\d+(?:\.\d+)?)\s*里\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*公里/g, k: 0.5, label: '里→公里' },
++      { re: /(\d+(?:\.\d+)?)\s*两\s*(?:等于|是|即|=|＝)\s*(\d+(?:\.\d+)?)\s*克/g, k: 50, label: '两→克' },
++    ];
++    for (const rule of unitRules) {
++      while ((m = rule.re.exec(line)) !== null) {
++        const from = Number(m[1]);
++        const said = Number(m[2]);
++        const expect = from * rule.k;
++        if (Math.abs(expect - said) > 0.01) {
++          push(i, 'unit', 'hard', `${rule.label}换算对不上：${from} 应等于 ${+expect.toFixed(4)}，文中写 ${said}`);
++        }
++      }
++    }
++
++    // 5. 显式算式
++    const mulRe = /(\d+(?:\.\d+)?)\s*[×xX*✕乘]\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(\d+(?:\.\d+)?)/g;
++    while ((m = mulRe.exec(line)) !== null) {
++      const a = Number(m[1]);
++      const b = Number(m[2]);
++      const c = Number(m[3]);
++      if (Math.abs(a * b - c) > 1e-6) {
++        push(i, 'arithmetic', 'hard', `算式对不上：${a}×${b} 应等于 ${+(a * b).toFixed(6)}，文中写 ${c}`);
++      }
++    }
++    const addRe = /(\d+(?:\.\d+)?)\s*加\s*(\d+(?:\.\d+)?)\s*(?:等于|是)\s*(\d+(?:\.\d+)?)/g;
++    while ((m = addRe.exec(line)) !== null) {
++      const a = Number(m[1]);
++      const b = Number(m[2]);
++      const c = Number(m[3]);
++      if (Math.abs(a + b - c) > 1e-6) {
++        push(i, 'arithmetic', 'hard', `算式对不上：${a}+${b} 应等于 ${+(a + b).toFixed(6)}，文中写 ${c}`);
++      }
++    }
++
++    // 6. 年龄 vs 出生年（同段落）
++    const birthRe = /(19\d{2}|20\d{2})\s*年\s*(?:出生|生人|生的|生)/;
++    const ageRe = /(\d{1,2})\s*岁/;
++    const bm = para.match(birthRe);
++    const am = line.match(ageRe);
++    if (bm && am && !reportedAgeParas.has(para)) {
++      reportedAgeParas.add(para);
++      const birth = Number(bm[1]);
++      const age = Number(am[1]);
++      const year = lineYear || new Date().getFullYear();
++      const diff = year - birth - age;
++      if (diff !== 0 && diff !== 1) {
++        push(i, 'age', 'hard', `${birth} 年出生，${year} 年应是 ${year - birth} 岁（或 ${year - birth - 1} 周岁），文中写 ${age} 岁`);
++      } else if (diff === 1) {
++        push(i, 'age', 'advisory', `${birth} 年出生，${year} 年 ${age} 岁属周岁口径（虚岁 ${year - birth}），确认无前后混用`);
++      }
++    }
++
++    // 7. 日期跨度天数
++    const spanRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:到|至|~|～|—|－|直到)\s*(?:(\d{1,2})月)?(\d{1,2})[日号]?\s*(?:[，,]|\s)?\s*(?:一共|总共|共|整整)?\s*(\d+)\s*天/g;
++    while ((m = spanRe.exec(line)) !== null) {
++      const year = lineYear || new Date().getFullYear();
++      const m1 = Number(m[1]);
++      const d1 = Number(m[2]);
++      const m2 = m[3] ? Number(m[3]) : m1;
++      const d2 = Number(m[4]);
++      const said = Number(m[5]);
++      if (m1 < 1 || m1 > 12 || d1 < 1 || d1 > daysInMonth(year, m1)) continue;
++      if (m2 < 1 || m2 > 12 || d2 < 1 || d2 > daysInMonth(year, m2)) continue;
++      const a = new Date(year, m1 - 1, d1).getTime();
++      const b = new Date(year, m2 - 1, d2).getTime();
++      const diffDays = Math.round((b - a) / 86400000);
++      if (diffDays < 0) continue;
++      if (said !== diffDays && said !== diffDays + 1) {
++        push(i, 'span-days', 'hard', `${m1}月${d1}日到${m2}月${d2}日：不算首尾 ${diffDays} 天、含首尾 ${diffDays + 1} 天，文中写 ${said} 天`);
++      }
++    }
++  }
++
++  return findings;
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) {
++    console.log(USAGE);
++    process.exit(opts.help ? 0 : 2);
++  }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) {
++    console.error('check-facts: 没有可检查的 .md/.txt 文件');
++    process.exit(2);
++  }
++
++  const all = [];
++  for (const f of files) all.push(...checkFile(f, opts));
++
++  const hard = all.filter((x) => x.severity === 'hard');
++  const advisory = all.filter((x) => x.severity === 'advisory');
++
++  if (opts.json) {
++    console.log(JSON.stringify({ files: files.length, hard: hard.length, advisory: advisory.length, findings: all }, null, 2));
++  } else {
++    if (all.length === 0) {
++      console.log(`check-facts: 未发现可复算的事实错误（检查了 ${files.length} 个文件）`);
++    } else {
++      for (const f of all) {
++        const tag = f.severity === 'hard' ? '硬错' : '提示';
++        console.log(`[${tag}] ${f.file}:${f.line} ${f.rule} — ${f.message}`);
++        console.log(`        ${f.excerpt}`);
++      }
++      console.log(`check-facts: ${hard.length} 处硬错 / ${advisory.length} 处提示（检查了 ${files.length} 个文件）`);
++    }
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  if (opts.failOn === 'advisory' && all.length > 0) process.exit(1);
++  if (opts.check && hard.length > 0) process.exit(1);
++  process.exit(0);
++}
++
++main();
+--- /dev/null
++++ b/skills/story-review/scripts/check-typos.js
+@@ -0,0 +1,297 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-typos.js [--check] [--json] [--fix] [--fail-on=hard|advisory|none] <file|dir...>
++
++确定性错别字检查（只报告，不改稿；加 --fix 才自动改）——给「审核校正」补上最容易漏的一类：
++  - 词级错别字（成语/常用词）：如「按步就班」「迫不急待」「再接再励」「好象」「帐号」——命中即报硬错
++  - 易混字（需看上下文、不敢自动改）：如「做为」「部份」「象样」——只提示
++
++--fix 只替换硬错词级条目（保留原文其余不动），替换前会打印改了什么。
++白名单：在项目根目录放 .typo-whitelist，一行一个词/片段，命中的行整行跳过（用于人名、方言、刻意写法）。
++
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++// 词级错别字：命中即硬错，--fix 可自动替换。
++const WORD_PAIRS = [
++  ['按步就班', '按部就班'],
++  ['迫不急待', '迫不及待'],
++  ['再接再励', '再接再厉'],
++  ['一愁莫展', '一筹莫展'],
++  ['走头无路', '走投无路'],
++  ['甘败下风', '甘拜下风'],
++  ['自抱自弃', '自暴自弃'],
++  ['变本加利', '变本加厉'],
++  ['不径而走', '不胫而走'],
++  ['出奇不意', '出其不意'],
++  ['穿流不息', '川流不息'],
++  ['谈笑风声', '谈笑风生'],
++  ['心心相映', '心心相印'],
++  ['世外桃园', '世外桃源'],
++  ['旁证博引', '旁征博引'],
++  ['默守成规', '墨守成规'],
++  ['黄梁一梦', '黄粱一梦'],
++  ['美仑美奂', '美轮美奂'],
++  ['弱不经风', '弱不禁风'],
++  ['声名雀起', '声名鹊起'],
++  ['相形见拙', '相形见绌'],
++  ['一诺千斤', '一诺千金'],
++  ['有持无恐', '有恃无恐'],
++  ['再劫难逃', '在劫难逃'],
++  ['仗义直言', '仗义执言'],
++  ['直接了当', '直截了当'],
++  ['蛛丝蚂迹', '蛛丝马迹'],
++  ['坐无虚席', '座无虚席'],
++  ['明火执杖', '明火执仗'],
++  ['人才倍出', '人才辈出'],
++  ['融汇贯通', '融会贯通'],
++  ['张灯结采', '张灯结彩'],
++  ['披星带月', '披星戴月'],
++  ['一股作气', '一鼓作气'],
++  ['不记其数', '不计其数'],
++  ['不醒人事', '不省人事'],
++  ['病入膏盲', '病入膏肓'],
++  ['鬼鬼崇崇', '鬼鬼祟祟'],
++  ['汗流夹背', '汗流浃背'],
++  ['换然一新', '焕然一新'],
++  ['破斧沉舟', '破釜沉舟'],
++  ['契而不舍', '锲而不舍'],
++  ['真知卓见', '真知灼见'],
++  ['挺而走险', '铤而走险'],
++  ['滥芋充数', '滥竽充数'],
++  ['烩炙人口', '脍炙人口'],
++  ['纷至踏来', '纷至沓来'],
++  ['暗然失色', '黯然失色'],
++  ['心无旁鹜', '心无旁骛'],
++  ['好高鹜远', '好高骛远'],
++  ['蜂涌而至', '蜂拥而至'],
++  ['陈词烂调', '陈词滥调'],
++  ['提心掉胆', '提心吊胆'],
++  ['天翻地复', '天翻地覆'],
++  ['晃然大悟', '恍然大悟'],
++  ['追悔莫急', '追悔莫及'],
++  ['再所不惜', '在所不惜'],
++  ['再所不辞', '在所不辞'],
++  ['凭心而论', '平心而论'],
++  ['莫明其妙', '莫名其妙'],
++  ['震憾', '震撼'],
++  ['遗撼', '遗憾'],
++  ['暴燥', '暴躁'],
++  ['急燥', '急躁'],
++  ['幅射', '辐射'],
++  ['峻工', '竣工'],
++  ['决择', '抉择'],
++  ['脉博', '脉搏'],
++  ['搏奕', '博弈'],
++  ['松泄', '松懈'],
++  ['精萃', '精粹'],
++  ['气慨', '气概'],
++  ['风彩', '风采'],
++  ['凑和', '凑合'],
++  ['寒喧', '寒暄'],
++  ['宣泻', '宣泄'],
++  ['冒味', '冒昧'],
++  ['针贬', '针砭'],
++  ['磋跎', '蹉跎'],
++  ['含首', '颔首'],
++  ['垫伏', '蛰伏'],
++  ['膺品', '赝品'],
++  ['帐号', '账号'],
++  ['帐本', '账本'],
++  ['结帐', '结账'],
++  ['算帐', '算账'],
++  ['欠帐', '欠账'],
++  ['对帐', '对账'],
++  ['记帐', '记账'],
++  ['还帐', '还账'],
++  ['赖帐', '赖账'],
++  ['转帐', '转账'],
++  ['查帐', '查账'],
++  ['帐单', '账单'],
++  ['帐目', '账目'],
++  ['帐款', '账款'],
++  ['既使', '即使'],
++  ['必须品', '必需品'],
++  ['座落', '坐落'],
++  ['座镇', '坐镇'],
++];
++
++// 带上下文的硬错（正则）：避开「景象是」「按装修」这类误伤，不自动改。
++const CONTEXT_HARD = [
++  { re: /(?<![景象印影形现])好象/g, right: '好像', label: '「好象」应为「好像」' },
++  { re: /(?<![景象印影形现])象是/g, right: '像是', label: '表示「像」时用「像是」' },
++  { re: /(?<![景象印影形现])象个/g, right: '像个', label: '表示「像」时用「像个」' },
++  { re: /(?<![景象印影形现])象话/g, right: '像话', label: '表示「像」时用「像话」' },
++  { re: /(?<![可所加予难足])以经/g, right: '已经', label: '「以经」应为「已经」' },
++  { re: /(?<![早而不])已后/g, right: '以后', label: '「已后」应为「以后」' },
++  { re: /按装(?![修潢饰])/g, right: '安装', label: '「按装」应为「安装」' },
++];
++
++// 易混字：只提示，不自动改（要看上下文或本就两可）。
++const ADVISORY_PAIRS = [
++  ['做为', '作为', '「做为」一般写作「作为」'],
++  ['部份', '部分', '「部份」是港台写法，简体一般用「部分」'],
++  ['象样', '像样', '表示「像」的意思时用「像样」'],
++  ['反应出', '反映出', '「反映出」表示呈现，「反应」是回应'],
++  ['必需要', '必须要', '「必须要」用「须」'],
++];
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, fix: false, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--fix') opts.fix = true;
++    else if (arg === '--help' || arg === '-h') opts.help = true;
++    else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (!['hard', 'advisory', 'none'].includes(v)) { console.error(`--fail-on 只接受 hard|advisory|none：${v}`); process.exit(2); }
++      opts.failOn = v;
++    } else if (arg.startsWith('-')) { console.error(`未知参数：${arg}`); process.exit(2); }
++    else opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const input of inputs) {
++    const p = path.resolve(input);
++    if (!fs.existsSync(p)) continue;
++    const st = fs.statSync(p);
++    if (st.isDirectory()) {
++      for (const name of fs.readdirSync(p)) {
++        if (name.startsWith('.')) continue;
++        out.push(...collectFiles([path.join(p, name)]));
++      }
++    } else if (/\.(md|txt)$/i.test(p)) {
++      out.push(p);
++    }
++  }
++  return out;
++}
++
++function loadWhitelist(dir) {
++  const words = new Set();
++  let cur = dir;
++  for (let i = 0; i < 6; i++) {
++    const file = path.join(cur, '.typo-whitelist');
++    if (fs.existsSync(file)) {
++      for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
++        const w = raw.trim();
++        if (w && !w.startsWith('#')) words.add(w);
++      }
++      break;
++    }
++    const parent = path.dirname(cur);
++    if (parent === cur) break;
++    cur = parent;
++  }
++  return words;
++}
++
++function excerpt(line) {
++  return line.length <= 60 ? line : `${line.slice(0, 57)}...`;
++}
++
++function checkFile(file, whitelist) {
++  const findings = [];
++  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
++  lines.forEach((line, idx) => {
++    if (!line.trim()) return;
++    for (const w of whitelist) {
++      if (line.includes(w)) return;
++    }
++    for (const [wrong, right] of WORD_PAIRS) {
++      let from = 0;
++      while (true) {
++        const at = line.indexOf(wrong, from);
++        if (at === -1) break;
++        findings.push({
++          file, line: idx + 1, id: 'typo', severity: 'hard',
++          message: `错别字：「${wrong}」应为「${right}」`, excerpt: excerpt(line),
++        });
++        from = at + wrong.length;
++      }
++    }
++    for (const rule of CONTEXT_HARD) {
++      rule.re.lastIndex = 0;
++      while (rule.re.test(line)) {
++        findings.push({
++          file, line: idx + 1, id: 'typo-context', severity: 'hard',
++          message: `${rule.label}（→「${rule.right}」）`, excerpt: excerpt(line),
++        });
++        break;
++      }
++    }
++    for (const [wrong, right, why] of ADVISORY_PAIRS) {
++      if (line.includes(wrong)) {
++        findings.push({
++          file, line: idx + 1, id: 'typo-mixed', severity: 'advisory',
++          message: `${why}（「${wrong}」→「${right}」）`, excerpt: excerpt(line),
++        });
++      }
++    }
++  });
++  return findings;
++}
++
++function fixFile(file) {
++  let text = fs.readFileSync(file, 'utf8');
++  let count = 0;
++  for (const [wrong, right] of WORD_PAIRS) {
++    if (!text.includes(wrong)) continue;
++    const parts = text.split(wrong);
++    count += parts.length - 1;
++    text = parts.join(right);
++  }
++  if (count > 0) fs.writeFileSync(file, text, 'utf8');
++  return count;
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) { console.log(USAGE); process.exit(0); }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) { console.error('没有找到 .md / .txt 文件'); process.exit(2); }
++
++  if (opts.fix) {
++    let total = 0;
++    for (const file of files) {
++      const n = fixFile(file);
++      if (n > 0) { console.log(`已改 ${path.relative(process.cwd(), file)}：${n} 处`); total += n; }
++    }
++    console.log(`check-typos --fix：共替换 ${total} 处`);
++    if (total === 0) console.log('没有需要替换的词级错别字');
++    process.exit(0);
++  }
++
++  const whitelist = loadWhitelist(process.cwd());
++  const findings = [];
++  for (const file of files) findings.push(...checkFile(file, whitelist));
++  findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
++
++  if (opts.json) {
++    console.log(JSON.stringify({ files: files.length, hard: findings.filter(f => f.severity === 'hard').length, advisory: findings.filter(f => f.severity === 'advisory').length, findings }, null, 2));
++  } else {
++    for (const f of findings) {
++      console.log(`[${f.severity === 'hard' ? '硬错' : '提示'}] ${path.relative(process.cwd(), f.file)}:${f.line} ${f.id} — ${f.message}`);
++      console.log(`        ${f.excerpt}`);
++    }
++    const hard = findings.filter(f => f.severity === 'hard').length;
++    const adv = findings.filter(f => f.severity === 'advisory').length;
++    console.log(`check-typos: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  const hard = findings.some(f => f.severity === 'hard');
++  const adv = findings.some(f => f.severity === 'advisory');
++  if (opts.check && (hard || (opts.failOn === 'advisory' && adv))) process.exit(1);
++  process.exit(0);
++}
++
++if (require.main === module) main();
++module.exports = { WORD_PAIRS, CONTEXT_HARD, ADVISORY_PAIRS };
+--- /dev/null
++++ b/skills/story-review/scripts/check-compliance.js
+@@ -0,0 +1,156 @@
++#!/usr/bin/env node
++'use strict';
++
++const fs = require('fs');
++const path = require('path');
++
++const USAGE = `Usage: node check-compliance.js [--check] [--json] [--fail-on=hard|advisory|none] <file|dir...>
++
++投稿前合规自检（只报告，不改稿）：
++  硬错（必须改，会被平台卡或判违规）：
++    - 站外引流：微信号/QQ号/公众号/二维码/外链/手机号/「私信我领」这类导流话术
++  提示（看情况改，人工确认）：
++    - 广告法极限词：全网最/史上最/第一品牌/国家级/绝对……（小说里当修辞可留，当卖点就删）
++    - 真实品牌、平台名、名人姓名：投稿一般要求化名，确认是否要改
++  脚本抓不了、必须人工过一遍的：涉政、涉黄、涉暴、自残自杀细节、真实案件、未成年人相关、地域/民族歧视。
++
++白名单：项目根目录放 .compliance-whitelist，一行一个片段，命中的行跳过（如剧情需要写微信号）。
++--check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
++
++const HARD_RULES = [
++  { id: 'wechat', re: /(?:加|搜|找|V信|vx|VX|微信)\s*(?:号)?\s*[:：]?\s*[A-Za-z0-9_-]{5,}/g, label: '疑似微信号（站外引流）' },
++  { id: 'wechat-word', re: /(?:加|添加|私聊)\s*微信|微信\s*[:：]/g, label: '出现「加微信/微信号」（站外引流）' },
++  { id: 'qq', re: /QQ(?:号|群)?\s*[:：]?\s*\d{5,}/g, label: '疑似 QQ 号/群号（站外引流）' },
++  { id: 'official-account', re: /公众号\s*[:：]?\s*[^\s，。！？]{2,}/g, label: '疑似公众号（站外引流）' },
++  { id: 'qrcode', re: /(?:扫|长按|识别)\s*(?:一下)?\s*二维码|扫码\s*(?:关注|领取|加|进)/g, label: '出现二维码/扫码（站外引流）' },
++  { id: 'cta', re: /(?:关注|私信|点赞)\s*(?:我|作者|本号)\s*(?:领取|获取|拿|送)|私信我\s*(?:领|要)/g, label: '导流话术' },
++  { id: 'url', re: /(?:https?:\/\/|www\.)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\S*/g, label: '外链' },
++  { id: 'phone', re: /(?<!\d)1[3-9]\d{9}(?!\d)/g, label: '疑似手机号（站外引流）' },
++];
++
++const ADVISORY_RULES = [
++  { id: 'superlative', re: /(?:全网|史上|天下)\s*最|第一品牌|国家级|世界级|绝对(?:不|没有|能|会)?\s*[^，。]{0,4}?的|100%\s*(?:有效|安全|成功)/g, label: '广告法极限词（当卖点就删，当修辞可留）' },
++  { id: 'real-brand', re: /(?:淘宝|天猫|京东|拼多多|微信|支付宝|抖音|快手|美团|饿了么|百度|华为|苹果|小米|奔驰|宝马|奥迪|耐克|阿迪达斯|星巴克|肯德基|麦当劳|可口可乐|百事可乐|茅台|五粮液|朋友圈|微信支付)/g, label: '真实品牌/平台名（投稿一般要化名）' },
++  { id: 'platform-name', re: /(?:番茄小说|番茄|七猫|起点|晋江|知乎|盐言|黑岩|点众|掌阅)/g, label: '出现写作平台名（正文里一般不要）' },
++];
++
++function parseArgs(argv) {
++  const opts = { check: false, json: false, failOn: 'hard', files: [] };
++  for (const arg of argv) {
++    if (arg === '--check') opts.check = true;
++    else if (arg === '--json') opts.json = true;
++    else if (arg === '--help' || arg === '-h') opts.help = true;
++    else if (arg.startsWith('--fail-on=')) {
++      const v = arg.slice('--fail-on='.length);
++      if (!['hard', 'advisory', 'none'].includes(v)) { console.error(`--fail-on 只接受 hard|advisory|none：${v}`); process.exit(2); }
++      opts.failOn = v;
++    } else if (arg.startsWith('-')) { console.error(`未知参数：${arg}`); process.exit(2); }
++    else opts.files.push(arg);
++  }
++  return opts;
++}
++
++function collectFiles(inputs) {
++  const out = [];
++  for (const input of inputs) {
++    const p = path.resolve(input);
++    if (!fs.existsSync(p)) continue;
++    if (fs.statSync(p).isDirectory()) {
++      for (const name of fs.readdirSync(p)) {
++        if (name.startsWith('.')) continue;
++        out.push(...collectFiles([path.join(p, name)]));
++      }
++    } else if (/\.(md|txt)$/i.test(p)) out.push(p);
++  }
++  return out;
++}
++
++function loadWhitelist(dir) {
++  const words = new Set();
++  let cur = dir;
++  for (let i = 0; i < 6; i++) {
++    const file = path.join(cur, '.compliance-whitelist');
++    if (fs.existsSync(file)) {
++      for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
++        const w = raw.trim();
++        if (w && !w.startsWith('#')) words.add(w);
++      }
++      break;
++    }
++    const parent = path.dirname(cur);
++    if (parent === cur) break;
++    cur = parent;
++  }
++  return words;
++}
++
++function excerpt(line) {
++  return line.length <= 60 ? line : `${line.slice(0, 57)}...`;
++}
++
++function scan(file, whitelist, findings) {
++  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
++  lines.forEach((line, idx) => {
++    if (!line.trim()) return;
++    for (const w of whitelist) if (line.includes(w)) return;
++    for (const rule of HARD_RULES) {
++      rule.re.lastIndex = 0;
++      let m;
++      while ((m = rule.re.exec(line)) !== null) {
++        findings.push({ file, line: idx + 1, id: rule.id, severity: 'hard', message: `${rule.label}：「${m[0]}」`, excerpt: excerpt(line) });
++        if (m[0].length === 0) break;
++      }
++    }
++    for (const rule of ADVISORY_RULES) {
++      rule.re.lastIndex = 0;
++      const seen = new Set();
++      let m;
++      while ((m = rule.re.exec(line)) !== null) {
++        if (seen.has(m[0])) continue;
++        seen.add(m[0]);
++        findings.push({ file, line: idx + 1, id: rule.id, severity: 'advisory', message: `${rule.label}：「${m[0]}」`, excerpt: excerpt(line) });
++        if (m[0].length === 0) break;
++      }
++    }
++  });
++}
++
++function main() {
++  const opts = parseArgs(process.argv.slice(2));
++  if (opts.help || opts.files.length === 0) { console.log(USAGE); process.exit(0); }
++  const files = collectFiles(opts.files);
++  if (files.length === 0) { console.error('没有找到 .md / .txt 文件'); process.exit(2); }
++
++  const whitelist = loadWhitelist(process.cwd());
++  const findings = [];
++  for (const file of files) scan(file, whitelist, findings);
++  findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
++
++  if (opts.json) {
++    console.log(JSON.stringify({
++      files: files.length,
++      hard: findings.filter(f => f.severity === 'hard').length,
++      advisory: findings.filter(f => f.severity === 'advisory').length,
++      findings,
++      manual: '涉政/涉黄/涉暴/自残/真实案件/未成年人相关，脚本抓不了，必须人工过一遍',
++    }, null, 2));
++  } else {
++    for (const f of findings) {
++      console.log(`[${f.severity === 'hard' ? '硬错' : '提示'}] ${path.relative(process.cwd(), f.file)}:${f.line} ${f.id} — ${f.message}`);
++      console.log(`        ${f.excerpt}`);
++    }
++    const hard = findings.filter(f => f.severity === 'hard').length;
++    const adv = findings.filter(f => f.severity === 'advisory').length;
++    console.log(`check-compliance: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
++    console.log('人工必查：涉政/涉黄/涉暴/自残/真实案件/未成年人相关——脚本抓不了');
++  }
++
++  if (opts.failOn === 'none') process.exit(0);
++  const hard = findings.some(f => f.severity === 'hard');
++  const adv = findings.some(f => f.severity === 'advisory');
++  if (opts.check && (hard || (opts.failOn === 'advisory' && adv))) process.exit(1);
++  process.exit(0);
++}
++
++if (require.main === module) main();
++module.exports = { HARD_RULES, ADVISORY_RULES };
+--- /dev/null
++++ b/skills/story-review/references/dsh-subagents.md
+@@ -0,0 +1,47 @@
++# DSH 宿主派发（subagent）
++
++仅当运行在 DSH 上、且 `full`/`lean` 模式要派 reviewer 时读本文件。DSH 没有 `.claude/agents` 那种角色文件，角色靠 **prompt 内联**声明，派发工具是 `subagent`。
++
++## 1. 派发方式
++
++- 工具：`subagent({ description: "3-5 字", name: "story-architect" | "character-designer" | "consistency-checker", prompt: "..." })`
++- `name` 只允许小写字母、数字、连字符、下划线，所以角色名照写即可（`story-architect`、`character-designer`、`consistency-checker`）。
++- 子代理**不继承当前会话上下文**：prompt 必须自包含——项目路径、审查范围（文件路径/章节/必要摘录）、篇幅与场景、题材包名、文风路径、`style_resolution`、审查基准包摘要（Phase 1 压出的 5–12 条通用 + 平台 rubric）。
++- 三个 reviewer 互不依赖，**在同一条消息里并发派**（一次多个 `subagent` 调用）；并发上限 8，三个足够。
++- 需要子代理读到本会话里刚聊过的东西（例如你刚跟作者敲定的取舍）时，改用 `subagent_fork`——它继承已完成轮次；但 fork 仍看不到正在进行的这一轮，别指望它知道「刚才这句」。
++- 子代理只读：prompt 里明确「不改任何文件」，并要求按 `agent-prompts.md` 的 VERDICT / FINDINGS / RECOMMENDATIONS 结构回。
++- 子代理在 `subagent` 里再 spawn 会递归，prompt 里写明「若发现自己处在子代理内，直接 solo 审，不要再派」。
++
++## 2. 角色 prompt 骨架
++
++直接复制 `agent-prompts.md` 里对应 Agent 的整段，把 `{…}` 占位替换掉即可，不要改写角色定义。三个角色的公共前缀相同：
++
++```text
++你是 {story-architect | character-designer | consistency-checker}，在 DSH 上作为独立只读审稿子代理工作。
++你的任务是【找问题】，不是验证正确性。按商业网文总编视角严苛审视，但按本章/本篇定位判。
++只读审查：不改任何文件，不替 /story-deslop 对表层词句、标点或排版定级。
++项目路径：{项目根}
++篇幅与场景：{长篇|短篇}｜{大纲卷纲 | 开篇黄金三章/导语 | 长篇日更单章 | 短篇成稿}
++题材参考包：{正式包名，无写「无」}
++审查范围：{文件路径/章节/必要摘录}
++文风路径：{本书文风全文路径，无则写无}
++style_resolution：{生效要求及来源、覆盖的默认条款、事实边界}
++审查基准包摘要：{5–12 条通用 + 平台 rubric 摘要，必须内联}
++Rubric Source: file | embedded fallback
++```
++
++`consistency-checker` 另加一句（本仓库本地新增的确定性检查，DSH 上尤其要跑）：
++
++```text
++先跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {审查范围}` 取硬错（日历/星期/除夕/年龄/算式/跨度天数），硬错直接进 FINDINGS（category: factual），再做人读推理。
++```
++
++## 3. 缺角色 / 派发失败时
++
++DSH 的 `subagent` 若不可用或某个 reviewer 没回来（子代理返回 null 或超时），按 `SKILL.md` 的降级规则直接改 `solo` 重审，不要拿两个视角的结果冒充 full。报告开头用白话说「这次是几个视角分头看的」或「精简审：……」即可，别写工具名。
++
++## 4. 与本地脚本的分工
++
++- 子代理负责**判断**：结构、商业毒点、人物动机、因果与知情差。
++- 脚本负责**可复算的硬错**：`check-facts.js`（日历/算术）、`check-ai-patterns.js`、`check-degeneration.js`、`check-outline-copy.js`、`normalize-punctuation.js`。
++- 两边结论冲突时，脚本的硬错优先；子代理的文学判断不要覆盖硬错。
+--- /dev/null
++++ b/skills/story-publish/references/yanyan.md
+@@ -0,0 +1,24 @@
++---
++platform: 知乎盐言
++verified_on: "未核验"
++status: 未核验
++synopsis: true
++basics: ["作者/笔名", "作品名称", "作品简介", "作品分类"]
++待核实: ["分类与标签候选值", "标签数量上限", "书名字数上限", "简介字数上限", "是否必填 AI 使用声明", "投稿导语与简介是否分开填写"]
++---
++
++# 知乎盐言：未核验骨架
++
++**只按骨架准备，不写任何候选值。** 本文件没有任何一条经核对过的平台规则；分类、标签、字数上限一律留空并标「待平台核实」，不得凭记忆或从番茄挪用。
++
++## 用它能做什么
++
++- 按 `story-publish/SKILL.md` 的固定格式存 `发布资料-知乎盐言.md`，填作者已定的书名、笔名、作品简介。
++- 分类/标签小节保留标题、值留空，在「待平台核实」写：分类与标签候选值、数量上限、字数上限、是否需 AI 声明。
++- 短篇投稿导语是正文开头，**不当作平台简介**（与番茄短故事一致的处理）。
++
++## 补齐流程（把 status 改成「已核验」前必须做完）
++
++1. 请作者截一张**带日期的建书/投稿表单**截图（字段名、下拉候选、字数提示都要看得见）。
++2. 照 `fanqie.md` 的结构重写本文件：frontmatter 写 `verified_on` 与 `basics`/`tag_sections`/`max_length`，正文写候选值、数量上限、必填与否。
++3. 没截到的字段继续留空标「待平台核实」，不要用别的平台规则补。
+--- /dev/null
++++ b/skills/story-publish/references/qimao.md
+@@ -0,0 +1,23 @@
++---
++platform: 七猫
++verified_on: "未核验"
++status: 未核验
++synopsis: true
++basics: ["作者/笔名", "作品名称", "作品简介", "作品分类"]
++待核实: ["分类与标签候选值", "标签数量上限", "书名字数上限", "简介字数上限", "是否必填 AI 使用声明", "长篇与短篇是否同一表单"]
++---
++
++# 七猫：未核验骨架
++
++**只按骨架准备，不写任何候选值。** 本文件没有任何一条经核对过的平台规则；分类、标签、字数上限一律留空并标「待平台核实」，不得凭记忆或从番茄挪用。
++
++## 用它能做什么
++
++- 按 `story-publish/SKILL.md` 的固定格式存 `发布资料-七猫.md`，填作者已定的书名、笔名、作品简介。
++- 分类/标签小节保留标题、值留空，在「待平台核实」写：分类与标签候选值、数量上限、字数上限、是否需 AI 声明、长篇短篇是否同一表单。
++
++## 补齐流程（把 status 改成「已核验」前必须做完）
++
++1. 请作者截一张**带日期的建书表单**截图（字段名、下拉候选、字数提示都要看得见）。
++2. 照 `fanqie.md` 的结构重写本文件：frontmatter 写 `verified_on` 与 `basics`/`tag_sections`/`max_length`，正文写候选值、数量上限、必填与否。
++3. 没截到的字段继续留空标「待平台核实」，不要用别的平台规则补。
+--- /dev/null
++++ b/skills/story-publish/references/dianzhong.md
+@@ -0,0 +1,23 @@
++---
++platform: 点众
++verified_on: "未核验"
++status: 未核验
++synopsis: true
++basics: ["作者/笔名", "作品名称", "作品简介", "作品分类"]
++待核实: ["分类与标签候选值", "标签数量上限", "书名字数上限", "简介字数上限", "是否必填 AI 使用声明", "投稿方式是后台建书还是邮箱/表单"]
++---
++
++# 点众：未核验骨架
++
++**只按骨架准备，不写任何候选值。** 本文件没有任何一条经核对过的平台规则；分类、标签、字数上限一律留空并标「待平台核实」，不得凭记忆或从番茄挪用。
++
++## 用它能做什么
++
++- 按 `story-publish/SKILL.md` 的固定格式存 `发布资料-点众.md`，填作者已定的书名、笔名、作品简介。
++- 分类/标签小节保留标题、值留空，在「待平台核实」写：分类与标签候选值、数量上限、字数上限、是否需 AI 声明、投稿方式（后台建书还是邮箱/表单）。
++
++## 补齐流程（把 status 改成「已核验」前必须做完）
++
++1. 请作者截一张**带日期的建书/投稿表单**截图（字段名、下拉候选、字数提示都要看得见）。
++2. 照 `fanqie.md` 的结构重写本文件：frontmatter 写 `verified_on` 与 `basics`/`tag_sections`/`max_length`，正文写候选值、数量上限、必填与否。
++3. 没截到的字段继续留空标「待平台核实」，不要用别的平台规则补。

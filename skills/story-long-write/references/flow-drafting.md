@@ -23,7 +23,7 @@
 1. **取纲与上下文**：读 `大纲/细纲_第{N}章.md` + 跑 `outline_view.js --chapter {N} {卷纲路径}`（同段复用，不整读卷纲）+ `tracking_commit.js check` + 读 `追踪/上下文.md` 全 7 栏与细纲点名设定。
 2. **组装提示词与上文资料**：跑 `build_writer_prompt.js --project {书目录} --chapter {N} --out`（存纯 prompt、报告走 stdout；exit 2 修完重跑；自写查对标跑 `recall_long_benchmark.js --project {书目录} --stage draft --chapter {N}`）。正文只吃语感与连续性（好句与复盘留 `--stage revise`），带近况、伏笔、例段与避坑；**动笔前必读 1–2 段原文例段**校准语感。
 3. **写正文**：整章一次写完，批准内容写完即停。已部署 `narrative-writer` 时按子代理派发手册派发；主会话自写时同步列新增物申报表（无写 `0`）。
-4. **审核校正（先审后校，改完复检）**：跑 `storyctl.js chapter check --project {书目录} --chapter {N} --fix-punctuation --plain`（内置 `check-ai-patterns.js` 与 `check-degeneration.js`）；再跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {本章文件}` 核日历、星期、除夕、年龄、算式与跨度天数（硬错 exit 1；脚本判不了的账目与口供仍靠人读）。
+4. **审核校正（先审后校，改完复检）**：跑 `storyctl.js chapter check --project {书目录} --chapter {N} --fix-punctuation --plain`（内置 `check-ai-patterns.js` 与 `check-degeneration.js`）；再跑 `node {skill 根}/scripts/check-facts.js --year {书内年份} --check {本章文件}` 核日历、星期、除夕、年龄、算式与跨度天数（硬错 exit 1；脚本判不了的账目与口供仍靠人读），再跑 `node {skill 根}/scripts/check-typos.js --check {本章文件}`（错别字，`--fix` 只改硬错）与 `node {skill 根}/scripts/check-compliance.js --check {本章文件}`（站外引流/极限词/真实品牌；涉政涉黄等人工查）。
    - **审**（只诊断，不动笔）：① 事实与算术——日历（当年有没有大年三十、除夕是哪天、星期与节气）、金额×次数、年龄、时长与里程，同一个数字在多处出现必须一致；② 跨章连续性——时间线天数、道具账目、人物在场与口供、视角限制；③ 卖点与毒点——章末钩子、爽点兑现；④ 文面——AI 腔、标点与排版、工程词泄漏、复读与截断。
    - **校**（按严重度改）：硬阻断项（退化/复读/截断/工程词）与 S1/S2 冲突必须清零；`review_required` 逐条看原文，真属 AI 腔则改，确属网文卖点/剧情需要保留则提交时附 `--ack <rule-id>:<理由>`；语义类对比句改直白，机械类微动作复读酌情合并；改了数字或日历，回头复核全文出现处，别改一处崩两处。作者明确要求本章跳过检查时，可在标题行下加 `<!-- 去味:跳过 -->`。
    - **复检**：改完重跑上面那条检测，硬错清零才进下一步。
