@@ -21,7 +21,7 @@ metadata: {"openclaw":{"source":"https://github.com/zenstory-ai/oh-story"}}
 
 ## Phase 1：判断宿主与项目
 
-**先自检参考目录**：以正在执行的本 `SKILL.md` 所在目录为准，列出与它同级的 `references/` 下的子目录，核对下面 9 个名字是否都在**且都非空**——`agent-references`、`templates`、`opencode`、`codex`、`antigravity`、`zcode`、`openclaw`、`reasonix`、`generic`；同级 `references/deploy-*.md`（8 份宿主部署文件）、`scripts/agent-gen-utils.mjs`、`scripts/merge-hooks.js`、`scripts/generate-codex-agents.mjs`、`scripts/generate-opencode-assets.mjs`、`scripts/generate-antigravity-agents.mjs`、`scripts/deploy-antigravity-skills.js`、`scripts/merge-project-instructions.js` 与 `scripts/copy-path-safety.js` 也必须存在（宿主部署、多端 hooks/指令合并、Codex/OpenCode/Antigravity 部署期生成、Skills 物化与复制安全检查依赖它们）。有缺即 skill 包没装全，**立即停止，不写任何部署文件**，报告里区分「缺目录」「目录为空」和「缺脚本或部署文件」，并给修复指令：「story-setup 参考资料包不完整，缺 {路径}。按你的安装方式重装 oh-story（命令行装的重跑 `npx skills add zenstory-ai/oh-story -y -g`，marketplace / Plugin Management 装的在面板里重装），再执行 /story-setup。」
+**先自检参考目录**：以正在执行的本 `SKILL.md` 所在目录为准，列出与它同级的 `references/` 下的子目录，核对下面 9 个名字是否都在**且都非空**——`agent-references`、`templates`、`opencode`、`codex`、`antigravity`、`zcode`、`openclaw`、`reasonix`、`generic`；同级 `references/deploy-*.md`（8 份宿主部署文件）、`scripts/agent-gen-utils.mjs`、`scripts/merge-hooks.js`、`scripts/generate-codex-agents.mjs`、`scripts/generate-opencode-assets.mjs`、`scripts/generate-antigravity-agents.mjs`、`scripts/deploy-antigravity-skills.js`、`scripts/merge-project-instructions.js` 与 `scripts/copy-path-safety.js` 也必须存在（宿主部署、多端 hooks/指令合并、Codex/OpenCode/Antigravity 部署期生成、Skills 物化与复制安全检查依赖它们）。若同级 `references/.trimmed-for` 存在，说明这份项目副本已按宿主裁剪过：只需该文件列出的宿主目录与对应 `references/deploy-<宿主>.md` 齐全，其余宿主文件缺失不算不完整（裁剪后不再核 9 个目录与 8 份部署文件）。有缺即 skill 包没装全，**立即停止，不写任何部署文件**，报告里区分「缺目录」「目录为空」和「缺脚本或部署文件」，并给修复指令：「story-setup 参考资料包不完整，缺 {路径}。按你的安装方式重装 oh-story（命令行装的重跑 `npx skills add zenstory-ai/oh-story -y -g`，marketplace / Plugin Management 装的在面板里重装），再执行 /story-setup。」
 
 > 判据是「有没有 `SKILL.md`」：只看正在执行的 `SKILL.md` 同级的 `references/`。项目内 `.claude/skills/story-setup/`、`.codex/skills/story-setup/` 和 OpenCode 的 `skills/story-setup/` 只有 `references/agent-references/`、不含 `SKILL.md`，不会是执行目录，也不要拿它们核对。Antigravity / ZCode / OpenClaw / Reasonix / generic 的项目副本是整份 skill 拷贝、自带 `SKILL.md`，9 个子目录本就齐全，照常核对即可。
 
@@ -140,6 +140,8 @@ node "{story-setup skill目录}/scripts/merge-project-instructions.js" --host {�
 
 | 文件 | 用途 |
 |------|------|
+| [references/INDEX.md](references/INDEX.md) | 按宿主查：哪个宿主读哪份部署文件、哪些是共享部分、怎么裁剪 |
 | references/deploy-*.md | 8 份宿主部署文件：各自的部署清单、算法、验证与安装报告提示，按 Phase 2 Step 1 只读目标宿主那份 |
+| scripts/trim-references.js | 项目副本按宿主裁剪 `references/`（默认只打印计划，`--apply` 才删；`all` 不裁剪） |
 | [references/diagnostics.md](references/diagnostics.md) | 仅检查模式 |
 | UPGRADING.md | 写给作者：各版本要不要重跑、哪些旧数据要迁移 |

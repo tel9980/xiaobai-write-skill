@@ -201,6 +201,7 @@ function buildAndSave(allBooks, total, filtered, filepath, detail = DETAIL) {
 
   fs.mkdirSync(OUTDIR, { recursive: true });
   fs.writeFileSync(filepath, lines.join("\n"), "utf-8");
+  try { require("./scan-cache").save(filepath); } catch (e) { console.error(`  ! 榜单缓存写入失败（不影响本次采集）：${e.message}`); }
   console.log(`  ✓ 已保存: ${filepath}`);
 }
 

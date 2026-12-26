@@ -15,6 +15,7 @@
 Reasonix（DeepSeek-Reasonix CLI）项目部署只含 skills 与 `AGENTS.md`，不部署 hooks/custom agents（原生插件用根 `reasonix-plugin.json` Manifest v2：`apiVersion: "reasonix.io/plugin/v2"`；hooks 与子代理留待后续阶段）。
 
 1. 复制仓库当前 `skills/` 下所有含 `SKILL.md` 的 story skill 目录（14 个：`browser-cdp` 与 `story*`）到目标项目 `skills/{skill-name}/`；仅替换这些 story-setup 管理的已知 skill 目录（`status: safe` 时按 SKILL.md 先清理各已知目录内源端已删除的旧文件），保留用户其他目录。项目副本是整份 skill 拷贝，agent references 只使用当前规范前缀 `skills/`。
+   - 裁掉别的宿主的参考文件（推荐）：`node "{story-setup skill目录}/scripts/trim-references.js" "{项目}/skills/story-setup" reasonix --apply`（只删别的宿主的 `deploy-*.md` 与宿主目录，写 `references/.trimmed-for`；多端共存时传逗号分隔的宿主，不确定就传 `all` 不裁）
 2. `.agents/skills` 接入：若 `target_cli` 同时含 `antigravity`（或 `.agents/skills` 已是由 Antigravity 维护的真实目录），**跳过创建 symlink**——Antigravity 物化的真实目录会被 Reasonix 原生扫描识别，禁止改回 symlink 破坏 Antigravity。其余 POSIX 场景在项目根创建 `.agents/skills → ../skills` 相对 symlink；若已是指向 `skills/` 的 symlink 则保留，若被其他普通目录占用则不覆盖并在安装报告提示。Windows 未启用 symlink 时跳过，改用安装源仓库根的 `reasonix-plugin.json` 执行 `reasonix plugin install`。
 3. 用 `skills/story-setup/references/reasonix/AGENTS.md.tmpl` 按 SKILL.md「项目指令合并」写入项目 `AGENTS.md`（`--host reasonix`）。
 4. `.story-deployed` 的 `target_cli` 写入 `reasonix` 或多端组合；`references_dir` 对 Reasonix 写 `skills/story-setup/references/agent-references`。

@@ -39,6 +39,8 @@ metadata: {"openclaw":{"source":"https://github.com/zenstory-ai/oh-story"}}
 2. 只读所选平台参考：[起点](references/platform-qidian.md) / [番茄](references/platform-fanqie.md) / [七猫](references/platform-qimao.md) / [晋江](references/platform-jjwxc.md) / [刺猬猫](references/platform-ciweimao.md)。按 Phase 1 的频道和「看什么」运行默认命令；需要 Chrome 的平台先 `/browser-cdp` 启动。
 3. 聚合：`node scripts/aggregate-rank.js {outdir} --out {outdir}/扫榜聚合.md`。**主会话先只读聚合**：题材分布、去重本数、热度与字数中位、标签、书名词、多榜重合和代表作。榜单分类和标签仅反映平台标注。归纳作品题材、受众或写法时，由主会话读简介或可用原文，从主要矛盾、连续追读的理由和高潮兑现举证。证据不足只报平台分布。
 4. 看聚合的「采集情况」：标了问题（书名没解出来、没采到、只有书单、详情没取到）的榜单，按平台参考的「采不到时」排查后重采；重采不了，报告里说明结论不含它。只缺热度数字的榜不算采不到：题材、字数照用，只是不进热度结论。
+   - **重采仍为空时先看缓存**：`node scripts/scan-cache.js --list` 看有没有这份榜单的上一次样本；有就 `node scripts/scan-cache.js --restore <平台榜单关键词> --out {outdir}/<文件名>.md` 取回，再聚合。取回的榜开头会带【缓存数据】横幅，**报告里必须写明「样本日期 YYYY-MM-DD，非本次采集」并建议重扫**，不得当成今天的数据。
+   - 聚合里日期后面带「数据已 N 天前，建议重扫」的，按同样口径标注；超过 7 天的不拿来下「现在什么火」的结论。
 5. 分析新人物设定、新切入设定和新桥段时按需抽样：`node scripts/aggregate-rank.js {outdir} --sample {题材/标签/书名词} --n 5`，一次一个方向。命中条数含多榜重复，样本本数按同平台书名+作者去重。
 
 #### 作者提供

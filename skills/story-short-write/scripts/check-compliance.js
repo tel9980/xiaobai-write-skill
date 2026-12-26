@@ -12,7 +12,9 @@ const USAGE = `Usage: node check-compliance.js [--check] [--json] [--fail-on=har
   提示（看情况改，人工确认）：
     - 广告法极限词：全网最/史上最/第一品牌/国家级/绝对……（小说里当修辞可留，当卖点就删）
     - 真实品牌、平台名、名人姓名：投稿一般要求化名，确认是否要改
-  脚本抓不了、必须人工过一遍的：涉政、涉黄、涉暴、自残自杀细节、真实案件、未成年人相关、地域/民族歧视。
+  敏感题材提示（只提示不判定，需人工确认）：
+    - 自残/自杀、未成年人、露骨性描写、血腥暴力细节、真实案件/原型
+  脚本抓不了、必须人工过一遍的：涉政、地域/民族歧视、以及上述题材是否越线。
 
 白名单：项目根目录放 .compliance-whitelist，一行一个片段，命中的行跳过（如剧情需要写微信号）。
 --check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
@@ -26,6 +28,14 @@ const HARD_RULES = [
   { id: 'cta', re: /(?:关注|私信|点赞)\s*(?:我|作者|本号)\s*(?:领取|获取|拿|送)|私信我\s*(?:领|要)/g, label: '导流话术' },
   { id: 'url', re: /(?:https?:\/\/|www\.)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\S*/g, label: '外链' },
   { id: 'phone', re: /(?<!\d)1[3-9]\d{9}(?!\d)/g, label: '疑似手机号（站外引流）' },
+];
+
+const SENSITIVE_RULES = [
+  { id: 'sensitive-self-harm', re: /(?:自杀|自残|割腕|割脉|跳楼|上吊|吞药|安眠药|血泊|割喉)/g, label: '自残/自杀相关描写（平台重点审，确认处理方式）' },
+  { id: 'sensitive-minor', re: /(?:未成年|小学生|初中生|幼女|幼童|萝莉|雏妓)/g, label: '未成年人相关（涉性涉暴必审，确认没有违规描写）' },
+  { id: 'sensitive-sexual', re: /(?:做爱|赤裸|胴体|乳房|下体|呻吟|强奸|迷奸|猥亵|开房)/g, label: '露骨/性相关词（确认是否越线）' },
+  { id: 'sensitive-violence', re: /(?:肢解|碎尸|剥皮|开膛|脑浆|虐杀|分尸|碎尸)/g, label: '血腥暴力细节（确认是否越线）' },
+  { id: 'sensitive-real-case', re: /(?:真实案件|案件原型|原型人物|真实事件改编|根据真实事件)/g, label: '真实案件/原型（确认授权与化名）' },
 ];
 
 const ADVISORY_RULES = [
@@ -101,7 +111,7 @@ function scan(file, whitelist, findings) {
         if (m[0].length === 0) break;
       }
     }
-    for (const rule of ADVISORY_RULES) {
+    for (const rule of [...ADVISORY_RULES, ...SENSITIVE_RULES]) {
       rule.re.lastIndex = 0;
       const seen = new Set();
       let m;
@@ -132,7 +142,7 @@ function main() {
       hard: findings.filter(f => f.severity === 'hard').length,
       advisory: findings.filter(f => f.severity === 'advisory').length,
       findings,
-      manual: '涉政/涉黄/涉暴/自残/真实案件/未成年人相关，脚本抓不了，必须人工过一遍',
+      manual: '涉政/地域民族歧视脚本抓不了；自残/未成年/性/暴力/真实案件只做提示，是否越线必须人工确认',
     }, null, 2));
   } else {
     for (const f of findings) {
@@ -142,7 +152,7 @@ function main() {
     const hard = findings.filter(f => f.severity === 'hard').length;
     const adv = findings.filter(f => f.severity === 'advisory').length;
     console.log(`check-compliance: ${hard} 处硬错 / ${adv} 处提示（检查了 ${files.length} 个文件）`);
-    console.log('人工必查：涉政/涉黄/涉暴/自残/真实案件/未成年人相关——脚本抓不了');
+    console.log('人工必查：涉政/地域民族歧视——脚本抓不了；敏感题材只提示不判定，是否越线自己确认');
   }
 
   if (opts.failOn === 'none') process.exit(0);

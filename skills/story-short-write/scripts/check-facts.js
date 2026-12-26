@@ -14,8 +14,14 @@ const USAGE = `Usage: node check-facts.js [--check] [--json] [--year=YYYY] [--fa
   - 算式：显式写出的 A×B=C / A加B等于C 是否算错
   - 年龄：出生年与岁数是否对得上（虚岁/周岁差 1 岁只提示）
   - 跨度：X月X日到Y月Y日共N天 是否对得上（含首尾或不算首尾都算过）
+  - 节日：元旦/劳动节/国庆节/春节（按除夕表推算正月初一）的公历日期是否写错
+  - 生肖：X年（属）Y年、X年出生属Y 是否对得上（按农历年，跨春节只提示）
+  - 星座：X月X日出生是Y座 是否对得上（交界日只提示）
+  - 史实年份：常见历史事件的年份是否写错（如 1997 香港回归、2008 北京奥运会）
+  - 年龄：X年N岁 与出生年是否对得上（年份不明时不判）
 
 不做（模型自己核）：金额×次数的跨句推算、人物口供、道具账目、时间线因果——这些没有固定写法，脚本抓不准。
+节假日放假安排与调休以国务院当年通知为准，脚本不内置；这里只核节日当天的公历日期。
 年份取值优先级：--year 显式指定 > 同一段落里出现的 20XX年 > 无法确定（只提示不判错）。
 
 --check 有硬错时退出 1；--fail-on=advisory 连提示也算失败；默认只报告不退出非零。`;
@@ -47,6 +53,75 @@ const JIEQI = (() => {
 })();
 
 const WEEKDAY_MAP = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 0, 天: 0 };
+
+const ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+// 星座起始日（月,日）：当天及之后到下一个起始日前属该星座
+const SIGN_STARTS = [
+  ['摩羯座', 12, 22], ['水瓶座', 1, 20], ['双鱼座', 2, 19], ['白羊座', 3, 21],
+  ['金牛座', 4, 20], ['双子座', 5, 21], ['巨蟹座', 6, 22], ['狮子座', 7, 23],
+  ['处女座', 8, 23], ['天秤座', 9, 23], ['天蝎座', 10, 24], ['射手座', 11, 23],
+];
+const HISTORY_EVENTS = [
+  { kw: '辛亥革命', year: 1911 },
+  { kw: '五四运动', year: 1919 },
+  { kw: '中国共产党成立', year: 1921 },
+  { kw: '九一八事变', year: 1931 },
+  { kw: '七七事变', year: 1937 },
+  { kw: '卢沟桥事变', year: 1937 },
+  { kw: '新中国成立', year: 1949 },
+  { kw: '中华人民共和国成立', year: 1949 },
+  { kw: '抗美援朝', year: 1950 },
+  { kw: '第一颗原子弹', year: 1964 },
+  { kw: '唐山大地震', year: 1976 },
+  { kw: '恢复高考', year: 1977 },
+  { kw: '改革开放', year: 1978 },
+  { kw: '香港回归', year: 1997 },
+  { kw: '澳门回归', year: 1999 },
+  { kw: '加入世贸组织', year: 2001 },
+  { kw: '加入WTO', year: 2001 },
+  { kw: '神舟五号', year: 2003 },
+  { kw: '汶川地震', year: 2008 },
+  { kw: '北京奥运会', year: 2008 },
+  { kw: '上海世博会', year: 2010 },
+  { kw: '建党百年', year: 2021 },
+  { kw: '北京冬奥会', year: 2022 },
+];
+const FIXED_FESTIVALS = [
+  { kw: '元旦', month: 1, day: 1 },
+  { kw: '劳动节', month: 5, day: 1 },
+  { kw: '国庆节', month: 10, day: 1 },
+  { kw: '国庆', month: 10, day: 1 },
+];
+
+function zodiacOf(year) {
+  return ZODIAC[(((year - 4) % 12) + 12) % 12];
+}
+
+function signOf(month, day) {
+  // 按「起始日」排序成环形序：先把 12/22 之后的摩羯、1/20 之后的水瓶……按日期顺序排
+  const ordered = [...SIGN_STARTS].sort((a, b) => a[1] * 100 + a[2] - (b[1] * 100 + b[2]));
+  let name = ordered[ordered.length - 1][0];
+  for (const [sign, m, d] of ordered) {
+    if (month * 100 + day >= m * 100 + d) name = sign;
+  }
+  return name;
+}
+
+function chunjieOf(year) {
+  const info = CHUXI.get(year);
+  if (!info) return null;
+  const d = new Date(year, info.month - 1, info.day + 1);
+  return [d.getMonth() + 1, d.getDate()];
+}
+
+// 出生年就近取值：先看本行；本行没有时，只有整段只出现一个出生年才沿用（避免多角色串年）
+function birthYearNear(para, line, birthRe) {
+  const lineHits = [...line.matchAll(new RegExp(birthRe.source, 'g'))].map((x) => Number(x[1]));
+  if (lineHits.length) return lineHits[0];
+  const all = [...para.matchAll(new RegExp(birthRe.source, 'g'))].map((x) => Number(x[1]));
+  const uniq = [...new Set(all)];
+  return uniq.length === 1 ? uniq[0] : null;
+}
 
 function parseArgs(argv) {
   const opts = { check: false, json: false, year: null, failOn: 'hard', files: [] };
@@ -271,19 +346,122 @@ function checkFile(file, opts) {
     // 6. 年龄 vs 出生年（同段落）
     const birthRe = /(19\d{2}|20\d{2})\s*年\s*(?:出生|生人|生的|生)/;
     const ageRe = /(\d{1,2})\s*岁/;
-    const bm = para.match(birthRe);
+    const birthNear = birthYearNear(para, line, birthRe);
     const am = line.match(ageRe);
-    if (bm && am && !reportedAgeParas.has(para)) {
+    if (birthNear != null && am && !reportedAgeParas.has(para)) {
       reportedAgeParas.add(para);
-      const birth = Number(bm[1]);
+      const birth = birthNear;
       const age = Number(am[1]);
-      const year = lineYear || new Date().getFullYear();
+      const year = lineYear;
+      if (!year) continue;
       const diff = year - birth - age;
       if (diff !== 0 && diff !== 1) {
         push(i, 'age', 'hard', `${birth} 年出生，${year} 年应是 ${year - birth} 岁（或 ${year - birth - 1} 周岁），文中写 ${age} 岁`);
       } else if (diff === 1) {
         push(i, 'age', 'advisory', `${birth} 年出生，${year} 年 ${age} 岁属周岁口径（虚岁 ${year - birth}），确认无前后混用`);
       }
+    }
+
+    // 10. 节日公历日期（元旦/劳动节/国庆节/春节）
+    const festRe = /(元旦|劳动节|国庆节|国庆|春节)[^。\n]{0,8}?(\d{1,2})月(\d{1,2})[日号]/g;
+    while ((m = festRe.exec(line)) !== null) {
+      const name = m[1];
+      const month = Number(m[2]);
+      const day = Number(m[3]);
+      let expect = null;
+      const fixed = FIXED_FESTIVALS.find((f) => f.kw === name);
+      if (fixed) {
+        expect = [fixed.month, fixed.day];
+      } else if (name === '春节') {
+        expect = lineYear ? chunjieOf(lineYear) : null;
+      }
+      if (!expect) continue;
+      if (month !== expect[0] || day !== expect[1]) {
+        push(i, 'festival-date', 'hard', `${lineYear ? `${lineYear} 年` : ''}${name}是 ${expect[0]} 月 ${expect[1]} 日，不是 ${month} 月 ${day} 日`);
+      }
+    }
+
+    // 11. 生肖（按农历年；跨春节只提示）
+    const zodiacRe = /(19\d{2}|20\d{2})\s*年?\s*(?:是|为|属于?)?\s*(?:生肖|属相)?\s*(鼠|牛|虎|兔|龙|蛇|马|羊|猴|鸡|狗|猪)\s*年/g;
+    while ((m = zodiacRe.exec(line)) !== null) {
+      const year = Number(m[1]);
+      const said = m[2];
+      const expect = zodiacOf(year);
+      if (said !== expect) {
+        push(i, 'zodiac', 'hard', `${year} 年是${expect}年，不是${said}年`);
+      }
+    }
+    const zodiacRevRe = /(鼠|牛|虎|兔|龙|蛇|马|羊|猴|鸡|狗|猪)\s*年\s*(?:是|为)?\s*(19\d{2}|20\d{2})\s*年/g;
+    while ((m = zodiacRevRe.exec(line)) !== null) {
+      const said = m[1];
+      const year = Number(m[2]);
+      const expect = zodiacOf(year);
+      if (said !== expect) {
+        push(i, 'zodiac', 'hard', `${year} 年是${expect}年，不是${said}年`);
+      }
+    }
+    const zodiacBirthRe = /(19\d{2}|20\d{2})\s*年\s*(?:出生|生人|生的|生)[^。\n]{0,10}?属\s*(鼠|牛|虎|兔|龙|蛇|马|羊|猴|鸡|狗|猪)/g;
+    while ((m = zodiacBirthRe.exec(line)) !== null) {
+      const year = Number(m[1]);
+      const said = m[2];
+      const expect = zodiacOf(year);
+      const prev = zodiacOf(year - 1);
+      if (said === expect) continue;
+      if (said === prev) {
+        push(i, 'zodiac', 'advisory', `${year} 年春节前出生的属${prev}、春节后属${expect}，文中写属${said}，确认是按农历算`);
+      } else {
+        push(i, 'zodiac', 'hard', `${year} 年出生属${expect}（春节前属${prev}），不是属${said}`);
+      }
+    }
+
+    // 12. 星座
+    const signRe = /(\d{1,2})月(\d{1,2})[日号]?\s*(?:出生|生)?[的，,、\s]{0,3}(?:是|为|属)?\s*(白羊座|金牛座|双子座|巨蟹座|狮子座|处女座|天秤座|天蝎座|射手座|摩羯座|水瓶座|双鱼座)/g;
+    while ((m = signRe.exec(line)) !== null) {
+      const month = Number(m[1]);
+      const day = Number(m[2]);
+      const said = m[3];
+      if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+      const actual = signOf(month, day);
+      if (actual === said) continue;
+      const before = new Date(2000, month - 1, day - 1);
+      const after = new Date(2000, month - 1, day + 1);
+      const near = signOf(before.getMonth() + 1, before.getDate()) === said || signOf(after.getMonth() + 1, after.getDate()) === said;
+      if (near) {
+        push(i, 'sign', 'advisory', `${month}月${day}日靠近星座交界日，文中写${said}（常见口径为${actual}），确认用的是哪套分界`);
+      } else {
+        push(i, 'sign', 'hard', `${month}月${day}日是${actual}，不是${said}`);
+      }
+    }
+
+    // 13. 史实年份
+    for (const ev of HISTORY_EVENTS) {
+      const yearFirst = new RegExp(`(19\\d{2}|20\\d{2})\\s*年[，,]?[^。！？；\\n]{0,6}?${ev.kw}`, 'g');
+      while ((m = yearFirst.exec(line)) !== null) {
+        const year = Number(m[1]);
+        if (year !== ev.year) {
+          push(i, 'history-year', 'hard', `${ev.kw}是 ${ev.year} 年，不是 ${year} 年`);
+        }
+      }
+      const eventFirst = new RegExp(`${ev.kw}(?:是|在|于|发生在|发生于)?\\s*(19\\d{2}|20\\d{2})\\s*年`, 'g');
+      while ((m = eventFirst.exec(line)) !== null) {
+        const year = Number(m[1]);
+        if (year !== ev.year) {
+          push(i, 'history-year', 'hard', `${ev.kw}是 ${ev.year} 年，不是 ${year} 年`);
+        }
+      }
+    }
+
+    // 14. 年龄与年份并列（如「2025年，他35岁」）
+    const ageYearRe = /(19\d{2}|20\d{2})\s*年[^。！？\n]{0,8}?(\d{1,2})\s*岁/g;
+    while ((m = ageYearRe.exec(line)) !== null) {
+      const year = Number(m[1]);
+      const age = Number(m[2]);
+      const birthNear2 = birthYearNear(para, line, birthRe);
+      if (birthNear2 == null) continue;
+      const birth = birthNear2;
+      if (m[0].includes('出生') || year === birth) continue;
+      if (year - birth === age || year - birth === age + 1) continue;
+      push(i, 'age', 'hard', `${birth} 年出生，${year} 年应是 ${year - birth} 岁（或 ${year - birth - 1} 周岁），文中写 ${age} 岁`);
     }
 
     // 7. 日期跨度天数

@@ -647,6 +647,18 @@ function qualityWords(quality) {
   return String(quality || "").replace(/^\[(.*)\]$/, "$1") || "质量未标";
 }
 
+function staleWords(dayText) {
+  if (!dayText) return "";
+  const m = String(dayText).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return "";
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((today - d) / 86400000);
+  if (Number.isNaN(days) || days <= 7) return "";
+  return `（数据已 ${days} 天前，建议重扫）`;
+}
+
 function renderMarkdown(result) {
   const out = ["# 扫榜聚合", ""];
   out.push(`- 来源：${result.files.length} 个榜单文件，${result.platforms.map((p) => `${p.platform} ${p.bookCount} 本`).join("，")}`);
@@ -660,7 +672,7 @@ function renderMarkdown(result) {
   out.push("## 采集情况", "");
   for (const f of result.files) {
     const note = f.problems.length ? `；${f.problems.join("；")}` : "";
-    out.push(`- ${f.platform} · ${f.list}：${f.entries} 条，${f.time || "日期未标"}，${qualityWords(f.quality)}${note}`);
+    out.push(`- ${f.platform} · ${f.list}：${f.entries} 条，${f.time || "日期未标"}${staleWords(f.time)}，${qualityWords(f.quality)}${note}`);
   }
   out.push("");
 

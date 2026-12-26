@@ -94,6 +94,12 @@ function writeOutputFile(outDir, filename, content) {
   fs.mkdirSync(outDir, { recursive: true });
   const filepath = path.join(outDir, filename);
   fs.writeFileSync(filepath, content, "utf-8");
+  // 顺手存一份到本地缓存：平台抓不到时可用 --restore 取回上一次样本（缓存失败不影响采集）
+  try {
+    require("./scan-cache").save(filepath);
+  } catch (e) {
+    console.error(`  ! 榜单缓存写入失败（不影响本次采集）：${e.message}`);
+  }
   return filepath;
 }
 

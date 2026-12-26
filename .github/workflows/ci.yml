@@ -6,7 +6,11 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -15,15 +19,13 @@ jobs:
           node-version: 20
 
       - name: 脚本语法检查
-        run: |
-          fail=0
-          while IFS= read -r f; do
-            node --check "$f" || fail=1
-          done < <(find skills scripts -name '*.js' -type f)
-          exit $fail
+        run: node scripts/check-syntax.js
 
       - name: 共享脚本副本一致性
         run: node scripts/check-shared-scripts.js
 
       - name: 检查器冒烟测试
         run: node scripts/selftest.js
+
+      - name: 核心检查器回归（金样）
+        run: node scripts/selftest-core.js

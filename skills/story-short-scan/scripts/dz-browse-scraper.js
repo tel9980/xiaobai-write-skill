@@ -268,6 +268,7 @@ function main() {
     fs.mkdirSync(OUTDIR, { recursive: true });
     const filepath = path.join(OUTDIR, filename);
     fs.writeFileSync(filepath, content, "utf-8");
+    try { require("./scan-cache").save(filepath); } catch (e) { console.error(`  ! 榜单缓存写入失败（不影响本次采集）：${e.message}`); }
     written++;
     console.log(`  ✓ 已保存: ${filepath}`);
   }

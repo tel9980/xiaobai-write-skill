@@ -32,6 +32,7 @@ metadata: {"openclaw":{"source":"https://github.com/zenstory-ai/oh-story"}}
 2. 每次扫榜新建输出目录 `扫榜/{YYYYMMDD}/`（同日再扫加 `-2`）存本次榜单，不往旧目录追加（聚合会混进旧榜）。脚本自动命名文件，作者榜单按平台参考命名；某平台失败就跳过。对比时读上个日期目录的 `扫榜聚合.md`。
 3. 聚合：`node scripts/aggregate-rank.js {输出目录} --out {输出目录}/扫榜聚合.md --sparse 10 --scale short`。**主会话只读这份聚合**，需要原始简介与人设信息时再抽样：`node scripts/aggregate-rank.js {输出目录} --sample {题材/标签/书名词} --n 5`。
 4. 看聚合的「采集情况」：标了问题（书名没解出来、没采到、详情没取到）的榜单按平台参考排查重采；重采不了就在报告里说明结论不含它。
+   - **重采仍为空时先看缓存**：`node scripts/scan-cache.js --list` → `node scripts/scan-cache.js --restore <平台榜单关键词> --out {outdir}/<文件名>.md` 取回上一次样本再聚合；取回的榜带【缓存数据】横幅，报告里必须写明「样本日期 YYYY-MM-DD，非本次采集」并建议重扫，不得当成今天的数据。聚合里带「数据已 N 天前，建议重扫」的同样标注；超过 7 天的不用来下「现在什么火」的结论。
 5. 作者发来征稿要求：原文存进输出目录的 `征稿要求.md`，题材、字数、截止日期当硬条件。
 
 **内置知识：** 跳过聚合，加载 [references/real-market-data.md](references/real-market-data.md)，明确标注「以下分析基于历史市场实证数据；未完成实时榜单校验前只能作为候选假设。」并列出需要复扫的平台页面。

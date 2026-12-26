@@ -1,0 +1,90 @@
+{
+  "aggregate-rank.js": [
+    "story-long-scan",
+    "story-short-scan"
+  ],
+  "ai-patterns-long.js": [
+    "story-deslop",
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "ai-patterns-short.js": [
+    "story-deslop",
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "author_memory_commit.js": [
+    "story-long-write",
+    "story-short-write"
+  ],
+  "cdp-utils.js": [
+    "story-long-scan",
+    "story-short-scan"
+  ],
+  "check-ai-patterns.js": [
+    "story-deslop",
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "check-compliance.js": [
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "check-degeneration.js": [
+    "story-deslop",
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "check-facts.js": [
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "check-outline-contract.js": [
+    "story-import",
+    "story-long-write"
+  ],
+  "check-outline-copy.js": [
+    "story-long-write",
+    "story-short-write"
+  ],
+  "check-typos.js": [
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "normalize-punctuation.js": [
+    "story-deslop",
+    "story-long-write",
+    "story-short-write"
+  ],
+  "outline_view.js": [
+    "story-import",
+    "story-long-write"
+  ],
+  "scan-cache.js": [
+    "story-long-scan",
+    "story-short-scan"
+  ],
+  "style-whitelist.js": [
+    "story-deslop",
+    "story-long-write",
+    "story-review",
+    "story-short-write"
+  ],
+  "tracking_commit.js": [
+    "story-import",
+    "story-long-write",
+    "story-review"
+  ],
+  "wordcount_core.js": [
+    "story-import",
+    "story-long-write",
+    "story-review"
+  ]
+}
