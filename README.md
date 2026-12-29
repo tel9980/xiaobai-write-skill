@@ -26,6 +26,30 @@ bash ~/.agents/xiaobai-write-skill/install.sh
 
 `install.sh` 会把 `skills/` 下 15 个目录逐个软链到 `~/.agents/skills/`（已有同名链接会被替换）。
 
+### 重装 DSH 后挂回（推荐：直接从本仓库挂）
+
+DSH 不需要软链，直接把本仓库的 `skills/` 注册为一个独立技能来源即可（改仓库里的 `SKILL.md` 会自动生效）：
+
+```bash
+git clone https://github.com/tel9980/xiaobai-write-skill.git /workspace/xiaobai-write-skill
+bash /workspace/xiaobai-write-skill/scripts/dsh-attach.sh /workspace/xiaobai-write-skill/skills
+```
+
+脚本会把下面这段幂等地追加到 DSH profile 的 `cordis.patch.yml`（默认 `/root/.dsh/profiles/web/cordis.patch.yml`，可用 `DSH_PROFILE_PATCH` 覆盖），并先备份原文件：
+
+```yaml
+- insert:
+    - id: xiaobai-write-skills
+      name: '@deepseek-ai/dsh-skill-filesystem'
+      config:
+        providerName: xiaobai-write
+        includeDefaultRoots: false
+        customSkillDirs:
+          - /workspace/xiaobai-write-skill/skills
+```
+
+重装 DSH 后先启动一次让它生成 profile 目录，再跑脚本；加载成功后技能目录里会出现 `xiaobai-write` 和 14 个 `story-*`/`story`/`browser-cdp`。
+
 另两件（可选）：
 
 - cloud-drive-bridge：<https://github.com/tel9980/cloud-drive-bridge-skill>
